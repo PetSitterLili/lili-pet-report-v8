@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0 RC1.2｜獨立 App</title>
+    <title>ㄌㄌ照護日誌 V8.0 RC1.3｜獨立 App</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -197,6 +197,7 @@
         #archive-panel .archive-card {border:1px solid #E0D7EA;border-radius:12px;padding:8px;margin:8px 0;overflow-wrap:anywhere}
         #archive-panel details summary {cursor:pointer;color:var(--m-purple);font-size:13px}
         #archive-panel input,#archive-panel select {font:inherit;font-size:13px;min-height:36px}
+        #archive-panel input[type=search],#archive-panel input[type=text] {width:100%;box-sizing:border-box;border:1px solid #E0D7EA;border-radius:10px;background:var(--m-bg);color:var(--m-purple);padding:8px 10px;margin:4px 0}
         #archive-panel input[type=date],#archive-panel input[type=number] {border:1px solid #E0D7EA;border-radius:8px;background:var(--m-bg);color:var(--m-purple);box-sizing:border-box;max-width:100%}
         #archive-panel .archive-caption {color:var(--m-purple-light);font-size:11px;margin:4px 0}
         #archive-panel .archive-flag {font-size:12px;background:#F4F0F7;padding:6px;border-radius:8px;margin:4px 0}
@@ -205,7 +206,7 @@
     </style>
 </head>
 <body>
-<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0 RC1.2 獨立 App｜僅使用虛構家庭、測試照片<br>雲端暫停；舊版照護資料不受影響</div>
+<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0 RC1.3 獨立 App｜僅使用虛構家庭、測試照片<br>雲端暫停；舊版照護資料不受影響</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
@@ -1054,6 +1055,15 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
       onEdit:fn=>archiveEditHook=fn, revision:()=>revision,
       capture:()=>structuredClone(captureDraft()), roster:()=>roster(),
       freeze(flag){archiveLock=flag;document.querySelectorAll('.editor-section:not(#archive-panel),#workflow-nav').forEach(e=>e.inert=flag);photoInputs.forEach(i=>i.disabled=flag||!ready);},
+      async setIdentity(name,pets){
+        if(!archiveLock||!ready||archiveContext)throw Error('目前工作區不能更換家庭');
+        await this.settle();
+        const draft=captureDraft();draft.fields['i-h']=name;draft.fields['i-pets']=pets;
+        await writeDB('state',store=>store.put(draft,'draft'));
+        document.getElementById('i-h').value=name;document.getElementById('i-pets').value=pets;
+        try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
+        invalidate();syncText(false);
+      },
       async settle(){await Promise.allSettled([...pendingPhotos]);},
       async photos(){await this.settle();const pairs=await Promise.all(photoInputs.map(async i=>[i.dataset.id,await readDB('photos',i.dataset.id)]));return Object.fromEntries(pairs.filter(([,v])=>v));},
       async setContext(context){const draft={...captureDraft(),archiveContext:context};await writeDB('state',s=>s.put(draft,'draft'));archiveContext=context;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}syncText(false);},
