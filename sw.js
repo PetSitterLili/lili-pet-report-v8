@@ -1,6 +1,6 @@
 // Only static, public application assets. Never cache Drive/OAuth requests, drafts or photos.
 // Bump this cache version whenever a deployed shell asset changes.
-const VERSION='lili-report-v8-independent-shell-1';
+const VERSION='lili-report-v8-independent-shell-2';
 const paths=['index.html','manifest.json','archive-model.mjs','archive-store.mjs','archive-ui.mjs','archive-sync.mjs','drive-vault.mjs','drive-config.mjs','cat_black.png','cat_orange.png','cat_striped.png','cat_tortie.png','denicon.png','ig.png'];
 const base=self.registration.scope,local=new Set(paths.map(p=>new URL(p,base).href));
 const renderer='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
