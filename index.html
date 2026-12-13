@@ -1100,7 +1100,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-3',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-4',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1122,18 +1122,18 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(!candidate&&(!activeVersion||activeVersion===expected))return;
   if(!manual&&interacted)return;
   if(manual&&!confirm('先保存目前照護暫存，再更新 App？尚未按下建立的家庭／週期表單請先完成。'))return;
-  applying=true;button.disabled=true;note('正在保存照護暫存…');
+  applying=true;let locked=false;button.disabled=true;note('正在保存照護暫存…');
   try{
     if(!await editorReady())throw Error('工作區尚未就緒，請稍後重試');
     if(!manual&&interacted){applying=false;button.disabled=false;note('已有新版・可稍後更新');return;}
-    await window.liliArchive.prepareUpdate();pendingReload=true;note('暫存已保存・正在套用新版…');
+    await window.liliArchive.prepareUpdate();locked=true;pendingReload=true;note('暫存已保存・正在套用新版…');
     if(candidate&&reg.waiting===candidate){
       timeout=setTimeout(()=>{if(!pendingReload)return;pendingReload=false;applying=false;window.liliArchive.cancelUpdate();button.disabled=false;note('新版尚未啟用，請再按更新');},15000);
       candidate.postMessage({type:'LILI_ACTIVATE_UPDATE'});
       // Handle controller changes that occurred during checkpoint.
       if(candidate.state==='activated'&&navigator.serviceWorker.controller===candidate){clearTimeout(timeout);location.reload();}
     }else location.reload();
-  }catch(e){pendingReload=false;applying=false;window.liliArchive?.cancelUpdate?.();button.disabled=false;note(e.message||'更新未完成，暫存保留');}
+  }catch(e){pendingReload=false;applying=false;if(locked)window.liliArchive.cancelUpdate();button.disabled=false;note(e.message||'更新未完成，暫存保留');}
  }
  async function offer(){
   if(!reg||applying)return;

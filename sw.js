@@ -1,6 +1,6 @@
 // Only static, public application assets. Never cache Drive/OAuth requests, drafts or photos.
 // Bump this cache version whenever a deployed shell asset changes.
-const VERSION='lili-report-v8-independent-shell-3';
+const VERSION='lili-report-v8-independent-shell-4';
 const paths=['index.html','manifest.json','archive-model.mjs','archive-store.mjs','archive-ui.mjs','archive-sync.mjs','drive-vault.mjs','drive-config.mjs','cat_black.png','cat_orange.png','cat_striped.png','cat_tortie.png','denicon.png','ig.png'];
 const base=self.registration.scope,local=new Set(paths.map(p=>new URL(p,base).href));
 const renderer='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
@@ -10,7 +10,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  try{const res=await fetch(renderer,{mode:'cors',cache:'reload'});if(res.ok)await cache.put(renderer,res);}catch{}
  // One-time bridge for RC1.2/1.3, whose pages have no update message handler.
  const old=await caches.keys();
- if(old.some(k=>['lili-report-v8-independent-shell-1','lili-report-v8-independent-shell-2'].includes(k)))await self.skipWaiting();
+ if(old.some(k=>['lili-report-v8-independent-shell-1','lili-report-v8-independent-shell-2','lili-report-v8-independent-shell-3'].includes(k)))await self.skipWaiting();
 })()));
 self.addEventListener('message',e=>{
  if(e.data?.type==='LILI_ACTIVATE_UPDATE')e.waitUntil(self.skipWaiting());
