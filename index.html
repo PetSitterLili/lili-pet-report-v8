@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0 RC1.3｜獨立 App</title>
+    <title>ㄌㄌ照護日誌 V8.0 RC1.4｜獨立 App</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -206,12 +206,13 @@
     </style>
 </head>
 <body>
-<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0 RC1.3 獨立 App｜僅使用虛構家庭、測試照片<br>雲端暫停；舊版照護資料不受影響</div>
+<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0 RC1.4 獨立 App｜僅使用虛構家庭、測試照片<br>雲端暫停；舊版照護資料不受影響</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">‹ 返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#59466d"><span id="v8-update-status" role="status">目前版本 RC1.4</span><button type="button" id="v8-update" style="border:1px solid #d9cde4;border-radius:9px;background:#eee7f4;color:#59466d;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #d9cde4;border-radius:12px;background:#eee7f4;color:#59466d;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -1064,6 +1065,13 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
         invalidate();syncText(false);
       },
+      async flushWorkingDraft(){
+        if(!ready||!archiveLock)throw Error('工作區尚未安全鎖定');
+        await this.settle();
+        const draft=captureDraft();
+        await writeDB('state',store=>store.put(draft,'draft'));
+        try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
+      },
       async settle(){await Promise.allSettled([...pendingPhotos]);},
       async photos(){await this.settle();const pairs=await Promise.all(photoInputs.map(async i=>[i.dataset.id,await readDB('photos',i.dataset.id)]));return Object.fromEntries(pairs.filter(([,v])=>v));},
       async setContext(context){const draft={...captureDraft(),archiveContext:context};await writeDB('state',s=>s.put(draft,'draft'));archiveContext=context;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}syncText(false);},
@@ -1089,6 +1097,81 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 </script>
 <!-- Preview: Google Identity deliberately not loaded. -->
 <script type="module" src="archive-ui.mjs"></script>
-<script>if("serviceWorker" in navigator && window.isSecureContext)navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
+<script>
+(()=> {
+ if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
+ const expected='lili-report-v8-independent-shell-3',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
+ const hadController=!!navigator.serviceWorker.controller;
+ const note=t=>label.textContent=t;
+ function mark(e){if(e.isTrusted)interacted=true;}
+ for(const type of ['pointerdown','touchstart','keydown','input'])document.addEventListener(type,mark,{capture:true,passive:true});
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ async function workerVersion(worker){
+  if(!worker)return null;
+  return new Promise(resolve=>{const ch=new MessageChannel(),t=setTimeout(()=>{ch.port1.close();resolve(null);},1200);
+    ch.port1.onmessage=e=>{clearTimeout(t);ch.port1.close();resolve(e.data?.version||null);};
+    try{worker.postMessage({type:'LILI_SHELL_VERSION'},[ch.port2]);}catch{clearTimeout(t);resolve(null);}
+  });
+ }
+ async function editorReady(){for(let i=0;i<50;i++){if(window.liliArchive?.prepareUpdate&&window.liliEditor?.ready())return true;await wait(100);}return false;}
+ async function apply(manual=false){
+  if(applying||!reg)return;
+  if(!manual&&(interacted||document.hidden))return;
+  const candidate=reg.waiting,activeVersion=await workerVersion(navigator.serviceWorker.controller);
+  if(!candidate&&(!activeVersion||activeVersion===expected))return;
+  if(!manual&&interacted)return;
+  if(manual&&!confirm('先保存目前照護暫存，再更新 App？尚未按下建立的家庭／週期表單請先完成。'))return;
+  applying=true;button.disabled=true;note('正在保存照護暫存…');
+  try{
+    if(!await editorReady())throw Error('工作區尚未就緒，請稍後重試');
+    if(!manual&&interacted){applying=false;button.disabled=false;note('已有新版・可稍後更新');return;}
+    await window.liliArchive.prepareUpdate();pendingReload=true;note('暫存已保存・正在套用新版…');
+    if(candidate&&reg.waiting===candidate){
+      timeout=setTimeout(()=>{if(!pendingReload)return;pendingReload=false;applying=false;window.liliArchive.cancelUpdate();button.disabled=false;note('新版尚未啟用，請再按更新');},15000);
+      candidate.postMessage({type:'LILI_ACTIVATE_UPDATE'});
+      // Handle controller changes that occurred during checkpoint.
+      if(candidate.state==='activated'&&navigator.serviceWorker.controller===candidate){clearTimeout(timeout);location.reload();}
+    }else location.reload();
+  }catch(e){pendingReload=false;applying=false;window.liliArchive?.cancelUpdate?.();button.disabled=false;note(e.message||'更新未完成，暫存保留');}
+ }
+ async function offer(){
+  if(!reg||applying)return;
+  const v=await workerVersion(navigator.serviceWorker.controller);
+  if(reg.waiting||(v&&v!==expected)){
+   button.textContent='更新至新版';note('已有新版・照護暫存保留');
+   clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 RC1.4');}
+ }
+ function watch(worker){
+  if(!worker)return;
+  worker.addEventListener('statechange',()=>{if(['installed','activated'].includes(worker.state))offer().catch(()=>{});if(worker.state==='redundant')note('更新未完成，可再次檢查');});
+ }
+ async function check(manual=false){
+  if(!reg||checking||applying)return;
+  if(!navigator.onLine){note('離線・保留目前版本');return;}
+  checking=true;button.disabled=true;note('檢查更新中…');
+  try{
+   if(manual&&(reg.waiting||(await workerVersion(navigator.serviceWorker.controller))!==expected)&&hadController){
+     const v=await workerVersion(navigator.serviceWorker.controller);
+     if(reg.waiting||(v&&v!==expected)){await apply(true);return;}
+   }
+   await reg.update();watch(reg.installing);await offer();
+  }catch{note('目前無法檢查更新，不影響照護');}
+  finally{checking=false;if(!applying)button.disabled=false;}
+ }
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(pendingReload){pendingReload=false;clearTimeout(timeout);location.reload();return;}
+  if(hadController)offer().catch(()=>{});
+ });
+ button.onclick=()=>check(true);
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async r=>{
+  reg=r;reg.addEventListener('updatefound',()=>{note('新版下載中…');watch(reg.installing);});watch(reg.installing);await offer();await check();
+ }).catch(()=>{note('更新服務未就緒；本機功能仍可使用');});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+ window.addEventListener('online',()=>check());
+ window.addEventListener('pageshow',e=>{if(e.persisted)check();});
+})();
+</script>
 </body>
 </html>
