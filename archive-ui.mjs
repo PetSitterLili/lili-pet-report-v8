@@ -340,7 +340,15 @@ async function init(){
  store=await openArchive();vault=new DriveVault(store,{mode:VAULT_MODE});engine=new SyncEngine(store,vault);panel.replaceChildren(el('div','家庭與照護歷程','editor-title'),status,cloudPanel,pendingInfo,content);if(!CLIENT_ID)cloudLabel('獨立體驗版・雲端已停用，僅保存在本機');updateCloudButtons();
  const ctx=E.context();if(ctx){working=await store.get('visits',ctx.id);if(!working||working.familyId!==ctx.familyId||working.periodId!==ctx.periodId)throw Error('目前暫存的歸檔識別碼無法確認，請保留畫面');selectedFamily=ctx.familyId;selectedPeriod=ctx.periodId;dirty=!sameSnapshot(E.capture(),await E.photos(),working);if(!dirty)E.restoreReports(working.reports);}
  if(!ctx){const families=await store.list('families'),matches=families.filter(f=>identityMatches(f));if(matches.length===1)selectedFamily=matches[0].id;}
- E.onEdit(schedule);window.liliArchive={next:()=>run(next),store};
+ E.onEdit(schedule);window.liliArchive={next:()=>run(next),store,
+  async prepareUpdate(){
+   if(busy||E.busy()||cloudActive||authActive||document.hidden)throw Error('照護操作尚未結束，請稍後再更新');
+   busy=true;clearTimeout(saveTimer);clearTimeout(cloudTimer);updateButtons();panel.inert=true;
+   try{if(idleTask)await idleTask;E.freeze(true);await E.settle();if(E.context())await saveCurrent(false,true);await E.flushWorkingDraft();}
+   catch(e){this.cancelUpdate();throw e;}
+  },
+  cancelUpdate(){E.freeze(false);panel.inert=false;busy=false;nameLocks();updateButtons();if(dirty&&E.context())schedule();scheduleCloud();}
+ };
  completeBtn.onclick=()=>run(finish);nextBtn.onclick=()=>run(next);nameLocks();await render();await renderConflicts();updateButtons();setStatus(ctx?'已恢復目前照護工作區':'本機資料庫已就緒');
  if(dirty)schedule();
 }
