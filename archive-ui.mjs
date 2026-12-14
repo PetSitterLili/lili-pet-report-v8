@@ -178,7 +178,13 @@ function cleanComparable(value){
  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).filter(k=>!['petRefs','otherPetRefs','vomitPetRefs','notePetRefs'].includes(k)).sort().map(k=>[k,cleanComparable(value[k])]));
  return value;
 }
-function comparableDraft(draft){const d=structuredClone(draft);if(d?.fields&&!d.fields['i-report-name']?.trim())delete d.fields['i-report-name'];return cleanComparable(d);}
+function comparableDraft(draft){
+ const d=structuredClone(draft);
+ if(d?.fields)for(const key of ['i-report-name','i-vomit-note','note-body-soft','note-body-diarrhea','note-body-straining','note-body-appetite-change','note-body-skin','note-body-discharge'])if(!d.fields[key]?.trim())delete d.fields[key];
+ for(const g of d?.stoolGroups||[])if(!g.note?.trim())delete g.note;
+ if(d?.health){if(!d.health.vomitNote?.trim())delete d.health.vomitNote;for(const b of d.health.body||[])if(!b.note?.trim())delete b.note;}
+ return cleanComparable(d);
+}
 function sameSnapshot(draft,photos,existing){return !!existing&&JSON.stringify(comparableDraft(draft))===JSON.stringify(comparableDraft(existing.draft))&&JSON.stringify(cleanComparable(photos))===JSON.stringify(cleanComparable(existing.photos));}
 async function saveCurrent(complete=false,force=false){
  const ctx=E.context();if(!ctx)return null;
@@ -194,7 +200,8 @@ async function saveCurrent(complete=false,force=false){
  const visit=existing||working;verifyParents(visit,f,p);
  if(E.revision()!==startRev){if(complete)throw Error('保存期間內容已變更，請重試');schedule();return working;}
  const unchanged=sameSnapshot(snapshotDraft,photos,existing);
- if(unchanged&&(!complete||completedReady(existing))){working=existing;dirty=false;E.restoreReports(existing.reports);return existing;}
+ const newlyRendered=Object.keys(E.reports()).some(n=>!(existing?.reports?.[n] instanceof Blob));
+ if(unchanged&&(completedReady(existing)||(!complete&&!newlyRendered))){working=existing;dirty=false;E.restoreReports(existing.reports);return existing;}
  if(completedReady(existing)&&!complete)throw Error('已完成日誌有未確認修改；請先確認更正或保留原成品');
  let reports=E.reports();
  // Completed visits with changed content become pending-render, not falsely current.
