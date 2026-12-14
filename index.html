@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0 RC1.4｜獨立 App</title>
+    <title>ㄌㄌ照護日誌 V8.0.0｜正式本機試跑</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -206,13 +206,13 @@
     </style>
 </head>
 <body>
-<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0 RC1.4 獨立 App｜僅使用虛構家庭、測試照片<br>雲端暫停；舊版照護資料不受影響</div>
+<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0.0 正式本機試跑｜照護資料保存在此裝置<br>雲端備份尚未啟用；完成後請下載三張高清日誌</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">‹ 返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#59466d"><span id="v8-update-status" role="status">目前版本 RC1.4</span><button type="button" id="v8-update" style="border:1px solid #d9cde4;border-radius:9px;background:#eee7f4;color:#59466d;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#59466d"><span id="v8-update-status" role="status">目前版本 V8.0.0</span><button type="button" id="v8-update" style="border:1px solid #d9cde4;border-radius:9px;background:#eee7f4;color:#59466d;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #d9cde4;border-radius:12px;background:#eee7f4;color:#59466d;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -412,8 +412,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     </div>
 
 <script>
-    const STORAGE_KEY = 'lili-report-v8-independent:v1:draft';
-    const dbName = 'LiliReportV8Independent_Working';
+    const STORAGE_KEY = 'lili-report-v8-live:v1:draft';
+    const dbName = 'LiliReportV8Live_Working';
     const fields = ['i-h','i-pets','i-other-med','i-f','i-w','i-p','i-m','i-b','i-t','i-sa','i-s','urine-count-1','urine-count-2'];
     const observationDefs=[
       ['energy','精神活力',[
@@ -1100,7 +1100,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-4',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-5',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1141,7 +1141,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 RC1.4');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.0');}
  }
  function watch(worker){
   if(!worker)return;

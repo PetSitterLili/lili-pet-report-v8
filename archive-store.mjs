@@ -1,6 +1,6 @@
 import {assertId,assertRevision,verifyParents,reportReady,validDate} from './archive-model.mjs';
 // Separate from V7 draft DB; never clears or deletes other databases or families.
-export const ARCHIVE_DB='LiliReportV8Independent_History';
+export const ARCHIVE_DB='LiliReportV8Live_History';
 const STORES=['families','periods','visits','queue','cloud','conflicts'];
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
 export function openArchive(name=ARCHIVE_DB){

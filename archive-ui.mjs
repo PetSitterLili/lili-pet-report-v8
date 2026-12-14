@@ -155,7 +155,7 @@ async function prefillFamily(f){
  await E.setIdentity(f.name,activeNames(f).join('、'));
  setStatus('家庭與毛寶名單已帶入・請選擇週期與趟次');
 }
-async function refreshPending(){const q=await store.queued();pendingInfo.textContent=q.length?'本機保留 '+q.length+' 筆待雲端處理紀錄':'目前沒有待處理紀錄';if(!vault?.connected())pendingInfo.textContent+='；Drive 尚未連接。';}
+async function refreshPending(){const q=await store.queued();pendingInfo.textContent=q.length?'本機保留 '+q.length+' 筆未雲端備份紀錄':'目前沒有待處理紀錄';if(!CLIENT_ID)pendingInfo.textContent+='；雲端備份尚未開放。';else if(!vault?.connected())pendingInfo.textContent+='；Drive 尚未連接。';}
 function schedule(){lastInteraction=Date.now();scheduleCloud();dirty=true;setStatus('照護內容已變更・本機暫存中');clearTimeout(saveTimer);if(E.context())saveTimer=setTimeout(()=>{if(busy||E.busy()){schedule();return;}idleTask=saveCurrent(false,false).catch(displayError).finally(()=>idleTask=null);},1800);}
 function cleanComparable(value){
  if(Array.isArray(value))return value.map(cleanComparable);
@@ -184,7 +184,7 @@ async function saveCurrent(complete=false,force=false){
  if(E.revision()!==startRev){if(complete)throw Error('生成期間內容已改變，請重試');schedule();return working;}
  const saved=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:snapshotDraft,photos,reports,complete}));
  working=saved;dirty=E.revision()!==startRev;
- if(dirty)schedule();else setStatus(saved.renderState==='pending-render'?'已本機歸檔・高清圖待補產生':saved.status==='completed'?'本機已歸檔・等待雲端同步':'本機草稿已保存・等待雲端同步');
+ if(dirty)schedule();else setStatus(saved.renderState==='pending-render'?'已本機歸檔・高清圖待補產生':saved.status==='completed'?'本機已歸檔':'本機草稿已保存');
  await refreshPending();scheduleCloud();return saved;
 }
 async function run(fn){
@@ -334,10 +334,10 @@ async function render(){
 async function init(){
  for(let i=0;i<100&&!E.ready();i++)await new Promise(r=>setTimeout(r,100));if(!E.ready())throw Error('原日誌暫存未能開啟');
  if(navigator.locks){
-   const acquired=await new Promise(resolve=>{navigator.locks.request('lili-report-v8-independent-working-editor',{mode:'exclusive',ifAvailable:true},lock=>{resolve(!!lock);if(lock)return new Promise(()=>{});}).catch(()=>resolve(false));});
+   const acquired=await new Promise(resolve=>{navigator.locks.request('lili-report-v8-live-working-editor',{mode:'exclusive',ifAvailable:true},lock=>{resolve(!!lock);if(lock)return new Promise(()=>{});}).catch(()=>resolve(false));});
    if(!acquired){E.freeze(true);throw Error('另一個日誌視窗正在使用工作區，請關閉另一個視窗後重新開啟');}
  }
- store=await openArchive();vault=new DriveVault(store,{mode:VAULT_MODE});engine=new SyncEngine(store,vault);panel.replaceChildren(el('div','家庭與照護歷程','editor-title'),status,cloudPanel,pendingInfo,content);if(!CLIENT_ID)cloudLabel('獨立體驗版・雲端已停用，僅保存在本機');updateCloudButtons();
+ store=await openArchive();vault=new DriveVault(store,{mode:VAULT_MODE});engine=new SyncEngine(store,vault);panel.replaceChildren(el('div','家庭與照護歷程','editor-title'),status,cloudPanel,pendingInfo,content);if(!CLIENT_ID)cloudLabel('正式本機試跑・雲端備份尚未啟用');updateCloudButtons();
  const ctx=E.context();if(ctx){working=await store.get('visits',ctx.id);if(!working||working.familyId!==ctx.familyId||working.periodId!==ctx.periodId)throw Error('目前暫存的歸檔識別碼無法確認，請保留畫面');selectedFamily=ctx.familyId;selectedPeriod=ctx.periodId;dirty=!sameSnapshot(E.capture(),await E.photos(),working);if(!dirty)E.restoreReports(working.reports);}
  if(!ctx){const families=await store.list('families'),matches=families.filter(f=>identityMatches(f));if(matches.length===1)selectedFamily=matches[0].id;}
  E.onEdit(schedule);window.liliArchive={next:()=>run(next),store,

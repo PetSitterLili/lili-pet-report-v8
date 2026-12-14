@@ -1,7 +1,5 @@
 # ㄌㄌ照護日誌 V8
 
-獨立安裝版 RC1.2。網址範圍 `/lili-pet-report-v8/`，與原始 `lili-pet-report`、`lili-pet-report-next` 不重疊。專用本機暫存、歷史資料庫、Web Lock 及 Service Worker cache。先僅使用虛構家庭及測試照片，Google Drive 關閉，禁止正式照護資料測試。GitHub 僅存程式與品牌資產。
-
-來源：PetSitterLili/lili-pet-report-next `145ee05500654a64fe25b12ce77fbbe4045107a8` 的 preview/rc1。RC1.2 新增獨立安裝識別及可用時安裝按鈕，不更動已驗收的照護流程。正式部署待 Android 實機及 production Drive 驗收。
+V8.0.0 正式本機試跑版（2026-12-14）。維持獨立安裝識別與網址 `/lili-pet-report-v8/`。正式本機資料使用新的專用工作區、歷史資料庫及 Web Lock；RC 測試資料仍保留在原本 DB，未搬入、未清除。Google Drive 尚未開放（CLIENT_ID 為空），不保證裝置遺失、瀏覽器清除資料後恢復。首趟完成後需驗證三張高清圖及下載。保留 V7 備援。未完成正式 Drive origin/account/root 實際驗收，不宣告完整雲端正式版。GitHub 只存應用程式與品牌資產。
 
 完整開發紀錄：https://github.com/PetSitterLili/lili-pet-report-next/blob/dev/v8-history/docs/2.1-development.md
