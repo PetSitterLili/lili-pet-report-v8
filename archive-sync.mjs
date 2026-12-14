@@ -121,7 +121,7 @@ export class SyncEngine{
       if(kind==='visit'&&(row.status!=='completed'||!reportReady(row.reports)))continue;
       onProgress({phase:'prepare',kind,id});const pack=await packageRecord(kind,row);
       // An older full-source upload may have finished immediately before upgrading. Recognize its exact payload without creating a competing revision.
-      if(kind==='visit'&&head&&Number(head.appProperties.rev)===row.revision&&head.appProperties.payloadHash!==pack.payloadHash&&Object.keys(row.photos||{}).length){const oldPack=await packageRecord(kind,row,{legacy:true});if(head.appProperties.payloadHash===oldPack.payloadHash){if(!body)await readHead(vault,head);await checkpoint(kind,row,head);continue;}}
+      if(kind==='visit'&&head&&Number(head.appProperties.rev)===row.revision&&head.appProperties.payloadHash!==pack.payloadHash ){const oldPack=await packageRecord(kind,row,{legacy:true});if(head.appProperties.payloadHash===oldPack.payloadHash){if(!body)await readHead(vault,head);await checkpoint(kind,row,head);continue;}}
       if(head&&head.appProperties.payloadHash===pack.payloadHash){if(!body)await readHead(vault,head);await checkpoint(kind,row,head);continue;}
       if(head&&(!cp||cp.hash!==head.appProperties.hash)){
        if(!cp||row.revision!==cp.localRevision)conflict('本機與雲端都有不同版本，不覆蓋任一份');
