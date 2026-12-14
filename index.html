@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.1｜正式本機試跑</title>
+    <title>ㄌㄌ照護日誌 V8.0.2｜正式本機試跑</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -183,6 +183,20 @@
         #photo-drag-ghost {position:fixed;pointer-events:none;z-index:99;width:70px;height:85px;object-fit:cover;border:2px solid white;border-radius:10px;box-shadow:0 3px 15px #0005;transform:translate(-50%,-50%);}
         #photo-move-dialog {width:min(330px,88vw);max-height:75vh;overflow:auto;border:1px solid #DED5E7;border-radius:16px;color:var(--m-purple);background:white;padding:14px}
         #photo-move-dialog::backdrop {background:#30253B66}
+        #photo-preview-dialog {box-sizing:border-box;width:min(95vw,760px);max-width:95vw;max-height:92dvh;padding:12px;border:1px solid #DED5E7;border-radius:18px;background:#F4F0F7;color:var(--m-purple)}
+        #photo-preview-dialog::backdrop {background:#221b2bd9}
+        .photo-preview-bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:5px 0}
+        .photo-preview-view {width:100%;max-height:65dvh;overflow:auto;overscroll-behavior:contain;background:#ded7e5;border-radius:10px}
+        .photo-preview-view img {display:block;max-width:none;height:auto;object-fit:contain}
+        #archive-panel .archive-step {border:1px solid #ded5e7;background:#f5f1f8;border-radius:12px;padding:10px;margin:8px 0}
+        #archive-panel .archive-step strong {display:block;font-size:14px;overflow-wrap:anywhere}
+        #archive-panel .archive-step .archive-caption {margin-top:2px}
+        #archive-panel .archive-step-label {font-size:11px;color:#786d83}
+        #archive-panel .archive-step button {flex:0 1 auto}
+        #archive-panel .archive-next-step {border:1px solid #B7A8CE;border-radius:10px;padding:8px;margin:8px 0;color:#59466d;font-size:13px;background:#F4F0F7}
+        #archive-toast {position:fixed;z-index:1000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(86vw,440px);box-sizing:border-box;padding:12px 16px;background:#66547f;color:white;border-radius:16px;box-shadow:0 5px 20px #33274744;font:14px system-ui,sans-serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
+        #archive-toast[hidden] {display:none}
+        #archive-toast.error {background:#8a4954}
         #photo-move-dialog select {margin:8px 0}
         .photo-box-edit.has-photo input {touch-action:pan-y}
         #stg-medical-options {white-space:pre-wrap}
@@ -206,13 +220,13 @@
     </style>
 </head>
 <body>
-<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0.1 正式本機試跑｜照護資料保存在此裝置<br>雲端備份尚未啟用；完成後請下載三張高清日誌</div>
+<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0.2 正式本機試跑｜照護資料保存在此裝置<br>雲端備份尚未啟用；完成後請下載三張高清日誌</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">‹ 返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#59466d"><span id="v8-update-status" role="status">目前版本 V8.0.1</span><button type="button" id="v8-update" style="border:1px solid #d9cde4;border-radius:9px;background:#eee7f4;color:#59466d;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#59466d"><span id="v8-update-status" role="status">目前版本 V8.0.2</span><button type="button" id="v8-update" style="border:1px solid #d9cde4;border-radius:9px;background:#eee7f4;color:#59466d;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #d9cde4;border-radius:12px;background:#eee7f4;color:#59466d;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -253,7 +267,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             </div>
             <fieldset class="assessment-field food-category"><legend>① 抵達時剩餘量</legend><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="food-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('food-remaining')">清除</button></div><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="can-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('can-remaining')">清除</button></div></fieldset>
 <fieldset class="assessment-field food-category" data-food-group="utensils"><legend>② 餐具清潔</legend><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已洗碗" onchange="syncText()"><span>已洗碗</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="已擦乾" onchange="syncText()"><span>已擦乾</span></label></div></fieldset>
-<fieldset class="assessment-field food-category"><legend>③ 飲食照護</legend><div data-food-group="dry"><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新飼料" onchange="syncText()"><span>已給新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="洗碗後已把原本飼料移回蓋在上方" onchange="syncText()"><span>洗碗後已將原飼料移回（置於上方）</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已補充新飼料" onchange="syncText()"><span>餵食器已補充新飼料</span></label></div></div><div data-food-group="wet"><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新濕食" onchange="syncText()"><span>已給新濕食</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加水" onchange="syncText()"><span>濕食已加水</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加保養品" onchange="syncText()"><span>濕食已加保養品</span></label></div></div></fieldset>
+<fieldset class="assessment-field food-category"><legend>③ 飲食照護</legend><div data-food-group="dry"><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新飼料" onchange="syncText()"><span>已給新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="洗碗後已把原本飼料移回蓋在上方" onchange="syncText()"><span>洗碗後已將原飼料移回（置於上方）</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已補充新飼料" onchange="syncText()"><span>餵食器已補充新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已確認飼料充足" onchange="syncText()"><span>餵食器已確認飼料充足</span></label></div></div><div data-food-group="wet"><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新濕食" onchange="syncText()"><span>已給新濕食</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加水" onchange="syncText()"><span>濕食已加水</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加保養品" onchange="syncText()"><span>濕食已加保養品</span></label></div></div></fieldset>
             <textarea id="i-f" rows="2" placeholder="補充說明，例如保養品名稱、份量…" oninput="syncText()"></textarea>
             <span id="water" class="field-label workflow-anchor">💧 補水觀察紀錄</span>
             <div class="photo-grid-edit">
@@ -268,7 +282,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 <div class="photo-box-edit"><span>📷9</span><img src=""><input type="file" data-id="p45" aria-label="選擇照片 9" onchange="pv(this, 'stg-p7')"></div>
                 <div class="photo-box-edit"><span>📷10</span><img src=""><input type="file" data-id="p46" aria-label="選擇照片 10" onchange="pv(this, 'stg-p7')"></div>
             </div>
-            <fieldset class="assessment-field food-category"><legend>① 抵達時剩餘水量（選填）</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="water-remaining" value="接近滿水" onchange="syncText()"><span>接近滿水</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="剩餘較多" onchange="syncText()"><span>剩餘較多</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="約半量" onchange="syncText()"><span>約半量</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="剩餘較少" onchange="syncText()"><span>剩餘較少</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="接近見底" onchange="syncText()"><span>接近見底</span></label><button type="button" class="choice-clear" onclick="clearChoice('water-remaining')">清除</button></div></fieldset><fieldset class="assessment-field"><legend>② 飲水照護</legend><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="water-actions" value="已清洗" onchange="syncText()"><span>已清洗</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="已擦乾" onchange="syncText()"><span>已擦乾</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="飲水機全機拆洗" onchange="syncText()"><span>飲水機全機拆洗</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="已換新水" onchange="syncText()"><span>已換新水</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="已補水" onchange="syncText()"><span>已補水</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="飲水量很不錯喔" onchange="syncText()"><span>飲水量很不錯喔</span></label></div></fieldset>
+            <fieldset class="assessment-field food-category"><legend>① 抵達時剩餘水量（選填）</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="water-remaining" value="接近滿水" onchange="syncText()"><span>接近滿水</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="剩餘較多" onchange="syncText()"><span>剩餘較多</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="約半量" onchange="syncText()"><span>約半量</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="剩餘較少" onchange="syncText()"><span>剩餘較少</span></label><label class="choice-pill"><input type="radio" name="water-remaining" value="接近見底" onchange="syncText()"><span>接近見底</span></label><button type="button" class="choice-clear" onclick="clearChoice('water-remaining')">清除</button></div></fieldset><fieldset class="assessment-field"><legend>② 飲水照護</legend><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="water-actions" value="已清洗" onchange="syncText()"><span>已清洗</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="已擦乾" onchange="syncText()"><span>已擦乾</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="飲水機全機拆洗" onchange="syncText()"><span>飲水機全機拆洗</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="已換新水" onchange="syncText()"><span>已換新水</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="已補水" onchange="syncText()"><span>已補水</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="飲水機已確認水量充足" onchange="syncText()"><span>飲水機已確認水量充足</span></label><label class="choice-pill"><input type="checkbox" name="water-actions" value="飲水量很不錯喔" onchange="syncText()"><span>飲水量很不錯喔</span></label></div></fieldset>
             <textarea id="i-w" rows="2" placeholder="詳細描述..." oninput="syncText()"></textarea>
             
         </div>
@@ -288,7 +302,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 <div class="photo-box-edit"><span>📷9</span><img src=""><input type="file" data-id="p49" aria-label="選擇照片 9" onchange="pv(this, 'stg-p13')"></div>
                 <div class="photo-box-edit"><span>📷10</span><img src=""><input type="file" data-id="p50" aria-label="選擇照片 10" onchange="pv(this, 'stg-p13')"></div>
             </div>
-            <div id="poop-groups"></div><button type="button" class="v75-add" id="add-poop">＋ 新增一組便便紀錄</button><div id="poop-preview" class="v75-preview" hidden></div><div class="urine-row"><label class="count-label">尿塊 1 <input type="number" id="urine-count-1" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 1 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 1 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-1" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-1')">清除</button></div></fieldset><p id="urine-warning-1" class="field-warning" role="status" hidden></p></div><div class="urine-row"><label class="count-label">尿塊 2 <input type="number" id="urine-count-2" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 2 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 2 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-2" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-2')">清除</button></div></fieldset><p id="urine-warning-2" class="field-warning" role="status" hidden></p></div>
+            <div id="poop-groups"></div><button type="button" class="v75-add" id="add-poop">＋ 新增一組便便紀錄</button><div id="poop-preview" class="v75-preview" hidden></div><div class="urine-row"><label class="count-label">尿塊 1 <input type="number" id="urine-count-1" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 1 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 1 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-1" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-1')">清除</button></div></fieldset><p id="urine-warning-1" class="field-warning" role="status" hidden></p></div><div class="urine-row"><label class="count-label">尿塊 2 <input type="number" id="urine-count-2" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 2 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 2 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-2" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-2')">清除</button></div></fieldset><p id="urine-warning-2" class="field-warning" role="status" hidden></p></div><div id="urine-preview" class="v75-preview" hidden></div>
             <textarea id="i-p" rows="2" placeholder="詳細描述..." oninput="syncText()"></textarea>
             <div id="health" class="assessment-editor workflow-anchor"><div class="editor-title">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-title">🩺 健康與醫囑</div>
             <div id="medical-actions"></div>
@@ -728,7 +742,13 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         input.parentElement.appendChild(button);
         const move=controlButton('移動',()=>openMovePicker(input),'photo-move');move.hidden=true;input.parentElement.appendChild(move);
         input.addEventListener('pointerdown',e=>startPhotoGesture(input,e));
-        input.addEventListener('click',e=>{if(Date.now()<suppressPhotoClickUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+        input.addEventListener('click',e=>{
+            if(allowPhotoReplace===input)return;
+            if(Date.now()<suppressPhotoClickUntil||hasPhoto(input)){
+                e.preventDefault();e.stopImmediatePropagation();
+                if(Date.now()>=suppressPhotoClickUntil&&hasPhoto(input)&&!archiveLock&&!photoMoveBusy)openPhotoPreview(input);
+            }
+        },true);
         input.addEventListener('contextmenu',e=>{if(hasPhoto(input))e.preventDefault();});
     });
     const req = indexedDB.open(dbName, 1);
@@ -868,6 +888,24 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const input = document.getElementById(id), value = input.value;
         return /^\d+$/.test(value) && input.validity.valid && Number.isSafeInteger(Number(value)) ? String(Number(value)) : null;
     }
+    function urineSentence(){
+        const groups=[];
+        for(let i=1;i<=2;i++){
+            const raw=document.getElementById('urine-count-'+i).value,count=validCount('urine-count-'+i),size=chosen('urine-size-'+i);
+            const warning=document.getElementById('urine-warning-'+i);
+            warning.hidden=!(size||raw)||count!==null;
+            warning.textContent=warning.hidden?'':'請補上有效尿塊數量（0 或以上的整數）。';
+            if(raw!==''||size)groups.push({count:count===null?null:Number(count),size});
+        }
+        if(!groups.length)return '';
+        const valid=groups.filter(g=>g.count!==null),total=valid.reduce((n,g)=>n+g.count,0),partial=valid.length!==groups.length;
+        if(!valid.length)return groups.some(g=>g.size)?'尿塊大小觀察：'+groups.filter(g=>g.size).map(g=>g.size).join('、')+'（數量尚未記錄）。':'';
+        let sentence=total?'本次'+(partial?'已記錄':'共清理')+'尿塊 '+total+' 塊':partial?'本次已記錄的尿塊數量為 0 塊':'本次未觀察到尿塊';
+        const sizes=new Map();valid.filter(g=>g.count>0&&g.size).forEach(g=>sizes.set(g.size,(sizes.get(g.size)||0)+g.count));
+        if(sizes.size)sentence+='，其中'+[...sizes].map(([size,n])=>n+' 塊'+size+'尿塊').join('、');
+        if(partial)sentence+='；另有一組數量尚未記錄';
+        return sentence+'。';
+    }
     function renderCareOptions() {
         const target = document.getElementById('stg-f-options');
         target.replaceChildren();
@@ -892,15 +930,9 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const toilet = [], poop = stoolSentence();
         if (poop) toilet.push(poop);
         const preview=document.getElementById('poop-preview');preview.hidden=!poop;preview.textContent=poop;
-        const urine = [];
-        for (let i = 1; i <= 2; i++) {
-            const count = validCount('urine-count-' + i), size = chosen('urine-size-' + i);
-            const warning = document.getElementById('urine-warning-' + i);
-            warning.hidden = !size || count !== null;
-            warning.innerText = warning.hidden ? '' : '已選大小，請補上尿塊數量（0 或以上的整數）。';
-            if (count !== null) urine.push(count + ' 塊' + (count !== '0' && size ? '（' + size + '）' : ''));
-        }
-        if (urine.length) toilet.push('尿塊：' + urine.join('、'));
+        const urine = urineSentence();
+        const urinePreview=document.getElementById('urine-preview');urinePreview.hidden=!urine;urinePreview.textContent=urine;
+        if(urine)toilet.push(urine);
         renderDetails('stg-p-options',toilet);
     }
     function tg(button) { button.classList.toggle('active'); if(button.id==='legacy-window-tag'&&!button.classList.contains('active'))button.hidden=true; syncText(); }
@@ -937,6 +969,22 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             if(dst)updateMirror(source,dst);else clearPhotoMirror(source);updateMirror(target,src);invalidate();return true;
         }catch(error){alert(error.message||'照片移動失敗，請重試。');return false;}
         finally{photoMoveBusy=false;photoInputs.forEach(i=>i.disabled=!ready);document.querySelectorAll('.photo-remove,.photo-move').forEach(b=>b.disabled=false);}
+    }
+    let allowPhotoReplace=null,previewSource=null,previewScale=1;
+    const photoPreview=make('dialog');photoPreview.id='photo-preview-dialog';document.body.append(photoPreview);
+    const previewBar=make('div','photo-preview-bar'),previewTitle=make('strong','','照片預覽'),previewView=make('div','photo-preview-view'),previewImage=make('img');previewImage.alt='照護原始照片';previewView.append(previewImage);
+    const zoomLabel=make('span','','100%');
+    function zoomPhoto(value){previewScale=Math.max(1,Math.min(4,value));previewImage.style.width=(previewScale*100)+'%';zoomLabel.textContent=Math.round(previewScale*100)+'%';}
+    const replaceButton=controlButton('更換照片',()=>{const source=previewSource;if(!source||archiveLock||photoMoveBusy)return;photoPreview.close();allowPhotoReplace=source;try{if(source.showPicker)source.showPicker();else source.click();}catch{source.click();}finally{allowPhotoReplace=null;}});
+    previewBar.append(previewTitle,controlButton('關閉',()=>photoPreview.close()));
+    const zoomBar=make('div','photo-preview-bar');zoomBar.append(controlButton('−',()=>zoomPhoto(previewScale-0.5)),zoomLabel,controlButton('＋',()=>zoomPhoto(previewScale+0.5)),controlButton('還原',()=>zoomPhoto(1)),replaceButton);
+    photoPreview.append(previewBar,previewView,zoomBar);
+    photoPreview.addEventListener('close',()=>{previewImage.removeAttribute('src');previewSource=null;});
+    previewImage.addEventListener('dblclick',()=>zoomPhoto(previewScale===1?2:1));
+    function openPhotoPreview(input){
+        if(!hasPhoto(input)||photoPreview.open)return;
+        previewSource=input;previewTitle.textContent=(photoAreaLabels[photoArea(input)]||'照護')+'・照片預覽';
+        previewImage.src=input.parentElement.querySelector('img').src;zoomPhoto(1);photoPreview.showModal();previewView.scrollTo(0,0);
     }
     const moveDialog=make('dialog');moveDialog.id='photo-move-dialog';document.body.append(moveDialog);
     function openMovePicker(source,initial){
@@ -1110,7 +1158,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-6',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-7',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1151,7 +1199,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.1');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.2');}
  }
  function watch(worker){
   if(!worker)return;
