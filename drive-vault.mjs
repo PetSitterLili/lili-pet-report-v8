@@ -90,6 +90,12 @@ export class DriveVault{
   const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: '+mime+'\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
   return this.request(UPLOAD+'?uploadType=multipart&fields='+encodeURIComponent(FIELDS),{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
  }
+ async verifiedReceipt(asset,file){
+  if(!file||!this.root||!file.md5Checksum)return false;
+  this.validateFile(file,asset.key,asset.hash,asset.role);
+  const receipt=await this.store.cloudGet('verified-asset:'+this.root+':'+asset.key);
+  return !!(receipt?.fileId===file.id&&receipt.hash===asset.hash&&receipt.md5===file.md5Checksum&&receipt.size===asset.blob.size&&Number(file.size)===asset.blob.size);
+ }
  async put({key,hash,role,name,blob,properties={}}){
   safe(key);safe(hash);safe(role);if(await sha256(blob)!==hash)throw Error('本機檔案校驗不一致');
   await this.verifyRoot();

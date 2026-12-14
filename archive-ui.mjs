@@ -20,9 +20,10 @@ let vault=null,engine=null,cloudTimer=null,lastInteraction=Date.now(),cloudActiv
 function cloudLabel(t,dot='🟠'){cloudDot=dot;cloudMessage=t;cloudStatus.textContent=dot+' '+(VAULT_MODE==='test'?'[隔離測試] ':'')+t;const summary=document.getElementById('archive-cloud-summary');if(summary)summary.textContent=dot+' '+t;}
 function cloudButton(text,handler){const b=el('button',text,'archive-button');b.type='button';b.onclick=handler;return b;}
 const connectButton=cloudButton('連接 Google Drive',connectCloud),retryButton=cloudButton('重新同步',()=>scheduleCloud(0)),disconnectButton=cloudButton('中斷連線',()=>{vault?.disconnect();clearTimeout(cloudTimer);cloudLabel('雲端未連接；本機紀錄保留');refreshPending().catch(displayError);updateCloudButtons();}),refreshButton=cloudButton('更新歷史列表',()=>run(async()=>{needsRefresh=false;await render();updateCloudButtons();}));
-cloudActions.append(connectButton,retryButton,disconnectButton,refreshButton);const cloudDetails=el('details');cloudDetails.id='archive-cloud-details';const cloudSummary=el('summary','🟠 雲端尚未連接');cloudSummary.id='archive-cloud-summary';cloudPanel.append(cloudStatus,cap('結構化資料、原始照片與高清圖分開保存。連線時自動備份，本機資料不會刪除。'),cloudActions,pendingInfo,conflictPanel);cloudDetails.append(cloudSummary,cloudPanel);
+cloudActions.append(connectButton,retryButton,disconnectButton,refreshButton);const cloudDetails=el('details');cloudDetails.id='archive-cloud-details';const cloudSummary=el('summary','🟠 雲端尚未連接');cloudSummary.id='archive-cloud-summary';cloudPanel.append(cloudStatus,cap('結構化資料、照護照片（新照片縮為適合日誌的解析度）與高清圖分開保存。連線時自動備份，本機資料不會刪除。'),cloudActions,pendingInfo,conflictPanel);cloudDetails.append(cloudSummary,cloudPanel);
 function updateCloudButtons(){conflictPanel.querySelectorAll('button').forEach(b=>b.disabled=busy||cloudActive);const connected=!!vault?.connected();connectButton.hidden=connected||!CLIENT_ID;connectButton.disabled=authActive||!CLIENT_ID;retryButton.hidden=!connected;retryButton.disabled=cloudActive;disconnectButton.hidden=!connected;disconnectButton.disabled=cloudActive;refreshButton.hidden=!needsRefresh;refreshButton.disabled=busy;}
-function continueCloud(){return !!vault?.connected()&&navigator.onLine&&!document.hidden&&!busy&&!E.busy()&&(!dirty||!E.context())&&!idleTask&&Date.now()-lastInteraction>=1800;}
+function continueCloud(){return !!vault?.connected()&&navigator.onLine;}
+function canStartCloud(){return continueCloud()&&!document.hidden&&!busy&&!E.busy()&&(!dirty||!E.context())&&!idleTask&&Date.now()-lastInteraction>=1800;}
 function scheduleCloud(delay=2800){clearTimeout(cloudTimer);if(!vault?.connected())return;cloudTimer=setTimeout(runCloud,delay);}
 async function connectCloud(){
  if(authActive||!CLIENT_ID||!store)return;
@@ -36,14 +37,14 @@ async function connectCloud(){
 }
 async function runCloud(){
  if(cloudActive||!vault?.connected()){if(vault?.token&&!vault.connected()){cloudLabel('授權已到期，請重新連接');updateCloudButtons();}return;}
- if(!continueCloud()){if(navigator.onLine&&!document.hidden)scheduleCloud(3000);else cloudLabel('等待網路或重新開啟');return;}
+ if(!canStartCloud()){if(navigator.onLine&&!document.hidden)scheduleCloud(3000);else cloudLabel('等待網路或重新開啟');return;}
  cloudActive=true;updateCloudButtons();cloudLabel('正在同步・仍可繼續照護');
  try{
-   const result=await engine.sync({shouldContinue:continueCloud,onProgress:p=>{if(p.phase==='inventory')cloudLabel('正在檢查雲端紀錄');else if(p.phase==='prepare')cloudLabel('正在整理'+({family:'家庭',period:'週期',visit:'照護紀錄'}[p.kind]||'資料'));else if(p.phase==='asset')cloudLabel('備份檔案 '+p.index+'/'+p.total+'・已確認 '+formatMB(p.doneBytes)+' / '+formatMB(p.totalBytes));else if(p.phase==='commit')cloudLabel('檔案已確認，正在保存照護索引');},canImport:(kind,id)=>{const c=E.context();return !c||id!==({family:c.familyId,period:c.periodId,visit:c.id}[kind]);}});
+   const result=await engine.sync({shouldContinue:continueCloud,onProgress:p=>{if(p.phase==='inventory')cloudLabel('正在檢查雲端紀錄');else if(p.phase==='prepare')cloudLabel('正在整理'+({family:'家庭',period:'週期',visit:'照護紀錄'}[p.kind]||'資料'));else if(p.phase==='asset')cloudLabel('備份檔案 '+p.index+'/'+p.total+'・已確認 '+formatMB(p.doneBytes)+' / '+formatMB(p.totalBytes));else if(p.phase==='commit')cloudLabel('檔案已確認，正在保存照護索引');},canImport:(kind,id)=>{const c=E.context();return !busy&&!E.busy()&&!idleTask&&(!c||id!==({family:c.familyId,period:c.periodId,visit:c.id}[kind]));}});
    conflictErrors=result.errors.filter(e=>e.conflict);await renderConflicts();
    if(result.pulled){needsRefresh=true;if(!busy&&!dirty&&!panel.contains(document.activeElement)){await render();needsRefresh=false;}}
    if(result.errors.length){const conflicts=result.errors.filter(e=>e.conflict).length;cloudRetry=Math.min(cloudRetry+1,5);cloudLabel((conflicts?conflicts+' 筆版本需確認；':'')+result.errors[0].message,'🔴');scheduleCloud(Math.min(120000,15000*2**cloudRetry));}
-   else if(result.paused){cloudLabel('操作中・等待下一次同步');scheduleCloud(3000);}
+   else if(result.paused){cloudLabel('已完成的檔案已保留・等待續接');scheduleCloud(3000);}
    else{cloudRetry=0;const q=await store.queued();if(q.length){cloudLabel('仍有 '+q.length+' 筆待處理紀錄','🟠');}else{lastCloudSuccess=new Date().toISOString();cloudLabel('雲端同步完成・'+localTime(lastCloudSuccess),'🟢');if(result.pushed||result.pulled)notify('✓ Google Drive 同步完成');}scheduleCloud(60000);}
  }catch(e){cloudLabel(e instanceof AuthRequired?'Google 授權已到期，請重新連接':(e.message||'同步未完成')+'；本機資料保留','🔴');if(vault.connected())scheduleCloud(30000);}
  finally{cloudActive=false;updateCloudButtons();await refreshPending().catch(displayError);await refreshVisitStatuses().catch(displayError);const ctx=E.context();if(ctx&&!dirty&&!busy){const saved=await store.get('visits',ctx.id).catch(()=>null);if(saved?.syncState==='synced'&&saved.revision===working?.revision)setStatus(saved.status==='completed'?'本次照護已歸檔・雲端已備份':'本機草稿已保存・雲端已備份','🟢');}}
@@ -52,7 +53,7 @@ window.addEventListener('online',()=>scheduleCloud(1000));
 window.addEventListener('offline',()=>{clearTimeout(cloudTimer);if(vault?.connected())cloudLabel('離線・等待同步');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleCloud(1000);});
 document.addEventListener('input',()=>{lastInteraction=Date.now();scheduleCloud();},{passive:true});
-document.addEventListener('pointerdown',()=>{lastInteraction=Date.now();scheduleCloud();},{passive:true});
+document.addEventListener('pointerdown',()=>{lastInteraction=Date.now();if(!cloudActive)scheduleCloud();},{passive:true});
 function conflictCaption(kind){return {family:'家庭資料',period:'照護週期',visit:'照護趟次'}[kind]||'紀錄';}
 function visitSyncLabel(v){return ({synced:'🟢 已同步',waiting:'🟠 本機已存・待同步',syncing:cloudActive?'🟠 同步處理中':'🟠 待確認同步',failed:'🔴 同步未完成・本機保留',conflict:'🔴 版本待確認','pending-render':'🟠 高清報告待補'})[v.syncState]||'🟠 本機已存';}
 async function refreshVisitStatuses(){if(!selectedFamily||!selectedPeriod)return;const rows=await store.visitsFor(selectedFamily,selectedPeriod),byId=new Map(rows.map(v=>[v.id,v]));document.querySelectorAll('[data-sync-visit]').forEach(node=>{const v=byId.get(node.dataset.syncVisit);if(v)node.textContent=visitSyncLabel(v);});}
@@ -352,7 +353,7 @@ async function render(){
  const list=el('details');list.id='archive-visit-list';list.append(el('summary','照護紀錄（'+visits.length+' 趟）'));
  for(const v of visits.sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))){
    const d=card(el('strong',v.date+' '+v.visitLabel),cap((v.status==='completed'?'已完成':'尚未完成')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
-   const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');d.append(line(button(v.status==='completed'?'開啟編輯':'繼續照護',()=>openVisit(v)),button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・原圖 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);})),viewer);list.append(d);
+   const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');d.append(line(button(v.status==='completed'?'開啟編輯':'繼續照護',()=>openVisit(v)),button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);})),viewer);list.append(d);
  }
  content.append(list,details);await refreshPending();
 }

@@ -2,17 +2,18 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
+    <meta name="theme-color" content="#F8F5EE">
     <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.3｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.4｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
         :root {
-            --m-purple: #5A4E70; --m-purple-light: #9B92B0; --m-bg: #F4F0F7;
-            --cream: #FFFDF9; --gold: #A68D5F; --text-serif: #2E2A33;
+            --m-purple: #82735D; --m-purple-light: #756C60; --m-bg: #F8F5EE;
+            --cream: #FFFDF9; --gold: #AB9572; --text-serif: #38332D;
             --milk-tea-gradient: linear-gradient(135deg, #F2E9E1 0%, #FFFFFF 100%);
         }
         body { background-color: var(--m-bg); font-family: 'Noto Serif TC', serif; color: var(--text-serif); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
@@ -23,7 +24,7 @@
         .editor-section { background: white; border-radius: 25px; padding: 22px; margin-bottom: 20px; box-shadow: 0 8px 25px rgba(0,0,0,0.04); }
         .editor-title { font-weight: 700; color: var(--m-purple); margin-bottom: 12px; font-size: 17px; border-left: 4px solid var(--gold); padding-left: 10px; }
         .field-label { font-size: 12px; color: var(--m-purple-light); font-weight: 700; margin: 12px 0 6px; display: block; }
-        textarea, select, input[type="text"] { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid #E0D7EA; background: var(--m-bg); margin-bottom: 8px; box-sizing: border-box; font-size: 14px; font-family: 'Noto Serif TC', serif; outline: none; }
+        textarea, select, input[type="text"] { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid #E6DED0; background: var(--m-bg); margin-bottom: 8px; box-sizing: border-box; font-size: 14px; font-family: 'Noto Serif TC', serif; outline: none; }
         .photo-grid-edit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .photo-box-edit { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; background: #F0F0F0; border: 1px dashed var(--m-purple-light); display: flex; align-items: center; justify-content: center; overflow: hidden; }
         .photo-box-edit.ratio-43 { aspect-ratio: 4 / 3; }
@@ -40,7 +41,7 @@
         .header-final { text-align: center; border-bottom: 1.5px solid var(--gold); padding-bottom: 12px; margin-bottom: 30px; }
         .header-final h1 { margin: 0; color: var(--m-purple); font-size: 30px; font-weight: 700; letter-spacing: 0.5px; }
         .chapter-tag { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--gold); font-size: 26px; margin-top: 5px; }
-        .info-bar-final { display: flex; justify-content: space-between; margin-bottom: 25px; font-size: 18px; color: var(--m-purple); border-bottom: 1px dashed #E0D7EA; padding-bottom: 8px; }
+        .info-bar-final { display: flex; justify-content: space-between; margin-bottom: 25px; font-size: 18px; color: var(--m-purple); border-bottom: 1px dashed #E6DED0; padding-bottom: 8px; }
         .report-grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 20px; }
         .col-section { background: white; border-radius: 25px; padding: 25px; border: 1px solid rgba(109,91,142,0.06); position: relative; display: flex; flex-direction: column; }
 
@@ -68,23 +69,23 @@
         .tag-badge { background: var(--m-bg); color: var(--m-purple); padding: 5px 12px; border-radius: 10px; margin-right: 8px; font-weight: 700; font-size: 15px; display: inline-block; margin-bottom: 8px; }
         .tag-btn { background: #EEE; padding: 7px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; margin: 2px; display: inline-block; }
         .tag-btn.active { background: var(--m-purple); color: white; }
-        .photo-remove { position:absolute; top:4px; right:4px; z-index:8; border:0; border-radius:16px; padding:6px 10px; background:#5A4E70; color:white; font-size:13px; cursor:pointer; }
+        .photo-remove { position:absolute; top:4px; right:4px; z-index:8; border:0; border-radius:16px; padding:6px 10px; background:#82735D; color:white; font-size:13px; cursor:pointer; }
         .photo-remove[hidden] { display:none; }
         .assessment-field { border:0; padding:0; margin:16px 0; min-width:0; }
         .assessment-field legend { color:var(--m-purple); font-weight:700; font-size:14px; margin-bottom:8px; }
         .choice-row { display:flex; flex-wrap:wrap; gap:6px; }
         .choice-pill { display:inline-flex; align-items:center; gap:4px; padding:8px; border-radius:12px; background:var(--m-bg); font-size:14px; cursor:pointer; }
-        .choice-pill:has(input:checked) { background:#E0D7EA; color:var(--m-purple); }
+        .choice-pill:has(input:checked) { background:#E6DED0; color:var(--m-purple); }
         .choice-pill input { accent-color:var(--m-purple); margin:0; }
         .choice-clear { border:0; background:transparent; color:var(--m-purple-light); cursor:pointer; font-size:13px; }
         .assessment-editor { margin-top:22px; }
-        .assessment-final { border-top:1px solid #E0D7EA; padding-top:20px; font-size:18px; line-height:1.9; }
+        .assessment-final { border-top:1px solid #E6DED0; padding-top:20px; font-size:18px; line-height:1.9; }
         .assessment-final h2 { font-size:21px; color:var(--m-purple); margin:0 0 12px; }
         #stg-m { padding-right:0; padding-bottom:12px; }
         .photo-box-edit input:disabled { cursor:wait; }
         .star-choice { background:transparent; padding:3px; }
         .star-choice input { position:absolute; width:1px; height:1px; opacity:0; }
-        .star-choice span { font-size:32px; color:#C9C3D0; line-height:1.2; }
+        .star-choice span { font-size:32px; color:#D7CCBB; line-height:1.2; }
         .star-choice:has(input:focus-visible) { outline:2px solid var(--m-purple); }
         .star-choice:has(input:checked) { background:transparent; }
         .star-rating:has(input[value="1"]:checked) .star-choice:nth-child(-n+1) span { color:var(--gold); }
@@ -94,11 +95,11 @@
         .star-rating:has(input[value="5"]:checked) .star-choice:nth-child(-n+5) span { color:var(--gold); }
         .selected-details-final { font-size:18px; line-height:1.8; margin-bottom:14px; }
         .count-label { display:flex; align-items:center; gap:8px; color:var(--m-purple); font-size:14px; }
-        .count-label input { width:100px; min-width:0; padding:10px; border:1.5px solid #E0D7EA; border-radius:12px; background:var(--m-bg); font:inherit; box-sizing:border-box; }
-        .urine-row { margin:14px 0; padding:12px; background:#FAF8FC; border-radius:12px; }
+        .count-label input { width:100px; min-width:0; padding:10px; border:1.5px solid #E6DED0; border-radius:12px; background:var(--m-bg); font:inherit; box-sizing:border-box; }
+        .urine-row { margin:14px 0; padding:12px; background:#FCFBF8; border-radius:12px; }
         .urine-row .assessment-field { margin-bottom:0; }
         .tag-container .choice-pill { margin:2px; }
-        .food-category { margin:18px 0; padding:14px; border:1px solid #E0D7EA; border-radius:14px; }
+        .food-category { margin:18px 0; padding:14px; border:1px solid #E6DED0; border-radius:14px; }
         .food-subheading { display:block; font-size:14px; color:var(--m-purple-light); margin:8px 0; }
         .food-group-final { margin-bottom:16px; }
         .food-group-final h3 { margin:0 0 4px; font-size:20px; color:var(--m-purple); }
@@ -109,7 +110,7 @@
         .editor-container .safety-checks .choice-pill,
         .editor-container .safety-options .choice-pill {
             position:relative; display:flex; align-items:center; justify-content:center; box-sizing:border-box;
-            min-height:46px; padding:10px 8px; margin:0; border:1px solid #E0D7EA; border-radius:14px;
+            min-height:46px; padding:10px 8px; margin:0; border:1px solid #E6DED0; border-radius:14px;
             background:var(--m-bg); color:var(--m-purple); font-family:inherit; font-size:14px;
             line-height:1.5; text-align:center; cursor:pointer; overflow-wrap:anywhere;
         }
@@ -127,7 +128,7 @@
             outline:2px solid var(--gold); outline-offset:3px;
         }
         .editor-container .safety-options {
-            margin:20px 0 0; padding:12px; border:1px solid #E0D7EA; border-radius:16px;
+            margin:20px 0 0; padding:12px; border:1px solid #E6DED0; border-radius:16px;
         }
         .editor-container .safety-options legend { padding:0 5px; margin-bottom:4px; }
         .editor-container .safety-options .choice-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
@@ -140,24 +141,24 @@
 
         /* V7.4: editor-only workflow layout. The render-stage keeps original dimensions. */
         body { padding-left: 37px; padding-right: 7px; }
-        #workflow-nav { position:fixed; z-index:30; left:max(0px,calc(50% - 285px)); top:max(8px,env(safe-area-inset-top)); bottom:8px; width:30px; display:flex; flex-direction:column; justify-content:center; gap:3px; overflow-y:auto; scrollbar-width:none; }
-        #workflow-nav button { flex:0 0 auto; min-height:44px; border:1px solid #DED5E7; border-left:0; border-radius:0 9px 9px 0; background:#EAE3F0; color:var(--m-purple); font-family:inherit; font-size:12px; line-height:1; padding:4px 0; writing-mode:vertical-rl; text-orientation:upright; align-items:center; justify-content:center; display:flex; cursor:pointer; }
+        #workflow-nav { position:fixed; z-index:30; left:max(0px,calc(var(--book-left,37px) - var(--bookmark-width,30px) + 2px)); top:max(8px,env(safe-area-inset-top)); bottom:8px; width:var(--bookmark-width,30px); display:flex; flex-direction:column; justify-content:center; gap:3px; overflow-y:auto; scrollbar-width:none; }
+        #workflow-nav button { flex:0 0 auto; min-height:44px; border:1px solid #E6DED0; border-right:0; border-radius:9px 0 0 9px; background:#EEE7DB; color:var(--m-purple); font-family:inherit; font-size:12px; line-height:1; padding:4px 0; writing-mode:vertical-rl; text-orientation:upright; align-items:center; justify-content:center; display:flex; cursor:pointer; }
         #workflow-nav button[hidden]{display:none}
         #workflow-nav button[aria-current="location"] { background:var(--m-purple); color:white; border-color:var(--m-purple); }
         #workflow-back { background:white!important; color:var(--m-purple)!important; }
-        #workflow-family { position:sticky; top:0; z-index:20; background:#F4F0F7; border:1px solid #E0D7EA; border-radius:12px; padding:8px 10px; margin:0 0 10px; color:var(--m-purple); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        #workflow-family { position:sticky; top:0; z-index:20; background:#F8F5EE; border:1px solid #E6DED0; border-radius:12px; padding:8px 10px; margin:0 0 10px; color:var(--m-purple); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .workflow-anchor { scroll-margin-top:58px; }
         .editor-section { padding:15px; }
         .editor-container .photo-box-edit[hidden], .editor-container .tag-btn[hidden] { display:none!important; }
-        .photo-expand-toggle { width:100%; margin:7px 0 0; padding:8px 4px; font:inherit; font-size:12px; border:1px solid #E0D7EA; border-radius:10px; background:#F4F0F7; color:var(--m-purple); cursor:pointer; }
+        .photo-expand-toggle { width:100%; margin:7px 0 0; padding:8px 4px; font:inherit; font-size:12px; border:1px solid #E6DED0; border-radius:10px; background:#F8F5EE; color:var(--m-purple); cursor:pointer; }
         .editor-container .food-category { padding:10px; }
         .editor-container .choice-pill { font-size:13px; padding:7px; }
-        @media(max-width:380px){body{padding-left:34px;padding-right:5px;}#workflow-nav{width:28px;}#workflow-nav button{font-size:11px;} .editor-section{padding:11px;} .editor-title{font-size:15px;} .editor-container .choice-pill{font-size:12px;padding:6px;} .btn{padding:12px 6px;font-size:12px;} .count-label input{width:70px;} .ui-header h1{font-size:20px;} }
+        @media(max-width:380px){body{padding-left:34px;padding-right:5px;}#workflow-nav{--bookmark-width:28px;}#workflow-nav button{font-size:11px;} .editor-section{padding:11px;} .editor-title{font-size:15px;} .editor-container .choice-pill{font-size:12px;padding:6px;} .btn{padding:12px 6px;font-size:12px;} .count-label input{width:70px;} .ui-header h1{font-size:20px;} }
         @media(max-height:440px){#workflow-nav{justify-content:flex-start;} }
 
 
         .v75-hint {font-size:11px;color:var(--m-purple-light);margin:-3px 0 8px;overflow-wrap:anywhere}
-        .v75-card {padding:10px;background:#FAF8FC;border:1px solid #E0D7EA;border-radius:12px;margin:10px 0}
+        .v75-card {padding:10px;background:#FCFBF8;border:1px solid #E6DED0;border-radius:12px;margin:10px 0}
         .v75-inline {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0;min-width:0}
         .v75-inline>label:first-child,.v75-inline>legend {font-size:13px;font-weight:700;color:var(--m-purple)}
         .v75-inline input[type=text] {flex:1;min-width:110px;margin:0;padding:7px}
@@ -166,7 +167,7 @@
         .v75-card .choice-pill {padding:5px 6px;font-size:12px}
         .v75-card .assessment-field {margin:8px 0}
         .v75-card .assessment-field legend {font-size:12px;margin-bottom:4px}
-        .v75-add,.v75-small {border:1px solid #DED5E7;border-radius:9px;background:var(--m-bg);color:var(--m-purple);font:inherit;font-size:12px;padding:8px;cursor:pointer}
+        .v75-add,.v75-small {border:1px solid #E6DED0;border-radius:9px;background:var(--m-bg);color:var(--m-purple);font:inherit;font-size:12px;padding:8px;cursor:pointer}
         .v75-add {width:100%;margin:4px 0}
         .v75-preview {background:var(--m-bg);border-radius:10px;padding:9px;margin:8px 0;color:var(--m-purple);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
         .v75-card textarea {margin:6px 0 0;padding:7px;min-height:55px;font-size:13px}
@@ -178,24 +179,24 @@
         .v75-med-row .pet-select {flex:1;margin:0;min-width:85px}
         .v75-med-row .choice-pill {min-width:95px}
         .v75-med-row .pet-select[hidden],.pet-select[hidden],.v75-preview[hidden],.photo-move[hidden],.v75-card textarea[hidden] {display:none!important}
-        .photo-move {position:absolute;top:4px;left:4px;z-index:9;border:0;border-radius:12px;padding:6px;background:#5A4E70;color:white;font-size:12px;cursor:pointer}
+        .photo-move {position:absolute;top:4px;left:4px;z-index:9;border:0;border-radius:12px;padding:6px;background:#82735D;color:white;font-size:12px;cursor:pointer}
         .photo-box-edit.drag-source {outline:3px solid var(--m-purple)}
         #workflow-nav .drag-target {outline:2px solid var(--gold);background:#FFF}
         #photo-drag-ghost {position:fixed;pointer-events:none;z-index:99;width:70px;height:85px;object-fit:cover;border:2px solid white;border-radius:10px;box-shadow:0 3px 15px #0005;transform:translate(-50%,-50%);}
-        #photo-move-dialog {width:min(330px,88vw);max-height:75vh;overflow:auto;border:1px solid #DED5E7;border-radius:16px;color:var(--m-purple);background:white;padding:14px}
-        #photo-move-dialog::backdrop {background:#30253B66}
-        #photo-preview-dialog {box-sizing:border-box;width:min(95vw,760px);max-width:95vw;max-height:92dvh;padding:12px;border:1px solid #DED5E7;border-radius:18px;background:#F4F0F7;color:var(--m-purple)}
-        #photo-preview-dialog::backdrop {background:#221b2bd9}
+        #photo-move-dialog {width:min(330px,88vw);max-height:75vh;overflow:auto;border:1px solid #E6DED0;border-radius:16px;color:var(--m-purple);background:white;padding:14px}
+        #photo-move-dialog::backdrop {background:#453C3066}
+        #photo-preview-dialog {box-sizing:border-box;width:min(95vw,760px);max-width:95vw;max-height:92dvh;padding:12px;border:1px solid #E6DED0;border-radius:18px;background:#F8F5EE;color:var(--m-purple)}
+        #photo-preview-dialog::backdrop {background:#352D23d9}
         .photo-preview-bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:5px 0}
-        .photo-preview-view {width:100%;max-height:65dvh;overflow:auto;overscroll-behavior:contain;background:#ded7e5;border-radius:10px}
+        .photo-preview-view {width:100%;max-height:65dvh;overflow:auto;overscroll-behavior:contain;background:#E6DED0;border-radius:10px}
         .photo-preview-view img {display:block;max-width:none;height:auto;object-fit:contain}
-        #archive-panel .archive-step {border:1px solid #ded5e7;background:#f5f1f8;border-radius:12px;padding:10px;margin:8px 0}
+        #archive-panel .archive-step {border:1px solid #E6DED0;background:#F8F5EE;border-radius:12px;padding:10px;margin:8px 0}
         #archive-panel .archive-step strong {display:block;font-size:14px;overflow-wrap:anywhere}
         #archive-panel .archive-step .archive-caption {margin-top:2px}
-        #archive-panel .archive-step-label {font-size:11px;color:#786d83}
+        #archive-panel .archive-step-label {font-size:11px;color:#756C60}
         #archive-panel .archive-step button {flex:0 1 auto}
-        #archive-panel .archive-next-step {border:1px solid #B7A8CE;border-radius:10px;padding:8px;margin:8px 0;color:#59466d;font-size:13px;background:#F4F0F7}
-        #archive-toast {position:fixed;z-index:1000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(86vw,440px);box-sizing:border-box;padding:12px 16px;background:#66547f;color:white;border-radius:16px;box-shadow:0 5px 20px #33274744;font:14px system-ui,sans-serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
+        #archive-panel .archive-next-step {border:1px solid #B8A68B;border-radius:10px;padding:8px;margin:8px 0;color:#75634C;font-size:13px;background:#F8F5EE}
+        #archive-toast {position:fixed;z-index:1000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(86vw,440px);box-sizing:border-box;padding:12px 16px;background:#82735D;color:white;border-radius:16px;box-shadow:0 5px 20px #42372833;font:14px system-ui,sans-serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
         #archive-toast[hidden] {display:none}
         #archive-toast.error {background:#8a4954}
         #photo-move-dialog select {margin:8px 0}
@@ -207,28 +208,37 @@
         #archive-panel .archive-status {font-size:12px;color:var(--m-purple);margin:5px 0}
         #archive-panel .archive-line {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
         #archive-panel .archive-line>* {min-width:0}
-        #archive-panel .archive-button {flex:1;min-height:38px;padding:6px;border:1px solid #E0D7EA;border-radius:10px;background:var(--m-bg);color:var(--m-purple);font:inherit;font-size:12px}
+        #archive-panel .archive-button {flex:1;min-height:38px;padding:6px;border:1px solid #E6DED0;border-radius:10px;background:var(--m-bg);color:var(--m-purple);font:inherit;font-size:12px}
         #archive-panel .archive-button.primary {background:var(--m-purple);color:white}
-        #archive-panel .archive-card {border:1px solid #E0D7EA;border-radius:12px;padding:8px;margin:8px 0;overflow-wrap:anywhere}
+        #archive-panel .archive-card {border:1px solid #E6DED0;border-radius:12px;padding:8px;margin:8px 0;overflow-wrap:anywhere}
         #archive-panel details summary {cursor:pointer;color:var(--m-purple);font-size:13px}
         #archive-panel input,#archive-panel select {font:inherit;font-size:13px;min-height:36px}
-        #archive-panel input[type=search],#archive-panel input[type=text] {width:100%;box-sizing:border-box;border:1px solid #E0D7EA;border-radius:10px;background:var(--m-bg);color:var(--m-purple);padding:8px 10px;margin:4px 0}
-        #archive-panel input[type=date],#archive-panel input[type=number] {border:1px solid #E0D7EA;border-radius:8px;background:var(--m-bg);color:var(--m-purple);box-sizing:border-box;max-width:100%}
+        #archive-panel input[type=search],#archive-panel input[type=text] {width:100%;box-sizing:border-box;border:1px solid #E6DED0;border-radius:10px;background:var(--m-bg);color:var(--m-purple);padding:8px 10px;margin:4px 0}
+        #archive-panel input[type=date],#archive-panel input[type=number] {border:1px solid #E6DED0;border-radius:8px;background:var(--m-bg);color:var(--m-purple);box-sizing:border-box;max-width:100%}
         #archive-panel .archive-caption {color:var(--m-purple-light);font-size:11px;margin:4px 0}
-        #archive-panel .archive-flag {font-size:12px;background:#F4F0F7;padding:6px;border-radius:8px;margin:4px 0}
+        #archive-panel .archive-flag {font-size:12px;background:#F8F5EE;padding:6px;border-radius:8px;margin:4px 0}
         #archive-panel .archive-report {width:100%;height:auto;display:block;border-radius:8px;margin:6px 0}
         #archive-panel [hidden] {display:none!important}
+        #workflow-family[hidden] {display:none!important}
+        .editor-section {background:linear-gradient(155deg,#FFFFFF 0%,#FFFEFC 100%);border:1px solid #EDE7DD;box-shadow:0 8px 24px #82735D0A}
+        #workflow-nav button {background:linear-gradient(135deg,#FBF8F2,#E6DED0);box-shadow:inset 0 1px 0 #FFFFFF,0 2px 5px #82735D12}
+        #workflow-nav button[aria-current="location"],.btn-gen,#archive-panel .archive-button.primary {background:linear-gradient(135deg,#9B896D,#75634C);color:white;border-color:#A18E71;box-shadow:inset 0 1px 0 #FFFFFF4D,0 3px 8px #82735D26}
+        #archive-panel .archive-button,.choice-pill,.v75-add,.v75-small,.photo-expand-toggle {background:linear-gradient(145deg,#FFFFFFED,#EDE5D8CC);border:1px solid #E6DED0;box-shadow:inset 0 1px 0 #FFFFFF,0 2px 6px #82735D10}
+        #archive-panel .archive-step {background:linear-gradient(145deg,#FFFEFC,#F3EDE3);border-color:#E6DED0}
+        .choice-pill:has(input:checked),.tag-btn.active {background:linear-gradient(145deg,#ECE2D2,#D9CBB5);color:#584A37}
+        .editor-container .safety-checks .tag-btn.active,.editor-container .safety-checks .choice-pill:has(input:checked),.editor-container .safety-options .choice-pill:has(input:checked) {background:linear-gradient(135deg,#9B896D,#75634C);color:white}
+        @supports(backdrop-filter:blur(8px)){#archive-panel .archive-button,.choice-pill,.v75-add,.v75-small{backdrop-filter:blur(8px)}}
     </style>
 </head>
 <body>
-<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0.3 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
+<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.4 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#59466d"><span id="v8-update-status" role="status">目前版本 V8.0.3</span><button type="button" id="v8-update" style="border:1px solid #d9cde4;border-radius:9px;background:#eee7f4;color:#59466d;padding:6px 12px;font:inherit">檢查更新</button></div>
-<div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #d9cde4;border-radius:12px;background:#eee7f4;color:#59466d;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.4</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installEvent=event;panel.hidden=false;});
@@ -236,15 +246,14 @@ button.addEventListener('click',async()=>{if(!installEvent)return;const event=in
 window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;});
 })();
 </script>
-<div class="editor-container"><div id="workflow-family" aria-live="polite">當前服務對象：尚未填寫</div><section id="archive-panel" class="editor-section" aria-label="家庭與歷史照護"><div class="editor-title">家庭與照護歷程</div><p class="v75-hint">正在開啟本機歷史資料庫…</p></section>
+<div class="editor-container"><div id="workflow-family" hidden aria-hidden="true">當前服務對象：尚未填寫</div><section id="archive-panel" class="editor-section" aria-label="家庭與歷史照護"><div class="editor-title">家庭與照護歷程</div><p class="v75-hint">正在開啟本機歷史資料庫…</p></section>
         <div class="editor-section">
-            <div id="basic" class="editor-title workflow-anchor">📍 當前服務對象</div>
-            <input type="text" id="i-h" placeholder="家庭名稱（或以頓號分隔毛寶名）" oninput="syncText()">
-            <input type="text" id="i-pets" placeholder="毛寶名單（選填，例如：姆姆、咪咪）" oninput="syncText()"><div class="v75-hint" id="pet-roster-hint"></div>
+            <div id="basic" class="editor-title workflow-anchor">本次日誌設定</div>
+            <div hidden aria-hidden="true"><input type="text" id="i-h" oninput="syncText()"><input type="text" id="i-pets" oninput="syncText()"><div id="pet-roster-hint"></div></div>
             <label class="field-label" for="i-report-name">本次日誌顯示名稱</label>
             <input type="text" id="i-report-name" placeholder="預設使用毛寶名單，可自由修改" oninput="syncText()">
-            <div class="v75-hint">只影響本次三張日誌的顯示名稱，不改家庭資料或毛寶名單。留白即使用下方提示的預設名稱。</div>
-            <select id="i-s" onchange="syncText()">
+            <div class="v75-hint">可填可愛暱稱；留白使用毛寶名單。不更動家庭資料。</div>
+            <label class="field-label" for="i-s">負責保姆</label><select id="i-s" onchange="syncText()">
                 <option value="ㄌㄌ">負責保姆：ㄌㄌ</option>
                 <option value="Tiffany">負責保姆：Tiffany</option>
                 <option value="ㄌㄌ & Tiffany">負責保姆：ㄌㄌ & Tiffany</option>
@@ -705,6 +714,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     document.getElementById('workflow-back').addEventListener('click',workflowBack);
     let gesture=null;
     const editor=document.querySelector('.editor-container');
+    function alignBookTabs(){document.documentElement.style.setProperty('--book-left',editor.getBoundingClientRect().left+'px');}
+    new ResizeObserver(alignBookTabs).observe(editor);window.addEventListener('resize',alignBookTabs,{passive:true});alignBookTabs();
     editor.addEventListener('touchstart',e=>{
         if(e.touches.length!==1||e.target.closest('input,textarea,select,button,label,.photo-box-edit')){gesture=null;return;}
         const t=e.touches[0];gesture=t.clientX<24||t.clientX>innerWidth-24?null:{x:t.clientX,y:t.clientY,time:Date.now()};
@@ -1039,15 +1050,26 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         syncMedicalVisibility();
         if(box.closest('.photo-expandable') && box.dataset.extra==='true') setPhotoExpanded(box.closest('.photo-expandable'),true);
     }
+    const PHOTO_LONG_EDGE=1920,PHOTO_JPEG_QUALITY=0.86;
+    async function prepareCarePhoto(file){
+        const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+        const image=new Image();image.src=source;await image.decode();
+        const ratio=Math.min(1,PHOTO_LONG_EDGE/Math.max(image.naturalWidth,image.naturalHeight));
+        const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+        const ctx=canvas.getContext('2d');if(!ctx)throw Error('照片處理未完成');
+        try{ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        const data=canvas.toDataURL('image/jpeg',PHOTO_JPEG_QUALITY);
+        if(!data.startsWith('data:image/jpeg;base64,'))throw Error('照片壓縮未完成');
+        // Preserve smaller source images unchanged when conversion would increase their size.
+        return ratio===1&&/^data:image\/(jpeg|png|webp);base64,/.test(source)&&source.length<data.length?source:data;
+        }finally{canvas.width=canvas.height=1;}
+    }
     function pv(input) {
         const file = input.files[0]; if (!file || !ready || photoMoveBusy || archiveLock) return;
         const version = (photoVersions[input.dataset.id] || 0) + 1; photoVersions[input.dataset.id] = version;
         const task = (async () => {
             try {
-                const data = await new Promise((resolve,reject) => {
-                    const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
-                });
-                const image = new Image(); image.src = data; await image.decode();
+                const data=await prepareCarePhoto(file);
                 if (photoVersions[input.dataset.id] !== version) return;
                 await writeDB('photos', store => store.put(data,input.dataset.id));
                 if (photoVersions[input.dataset.id] !== version) return;
@@ -1159,7 +1181,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-8',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-9',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1200,7 +1222,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.3');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.4');}
  }
  function watch(worker){
   if(!worker)return;
