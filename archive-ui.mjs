@@ -140,7 +140,7 @@ function stepCard(label,title,detail,toggle){
  const box=el('div','','archive-step');const head=line(el('span',label,'archive-step-label'),toggle);box.append(head,el('strong',title));if(detail)box.append(cap(detail));return box;
 }
 function nextHint(t){return el('div',t,'archive-next-step');}
-function setStatus(text,dot='🟠'){statusText=text;statusDot=dot;status.textContent=dot+' '+text;}
+function setStatus(text,dot='🟠'){statusText=text;statusDot=dot;status.textContent=dot+' '+text;status.hidden=dot!=='🔴'&&!/未歸屬|變更・本機暫存|待補產生/.test(text);}
 function updateButtons(){completeBtn.disabled=!store||busy||!E.context();nextBtn.disabled=!store||busy;content.querySelectorAll('button').forEach(b=>b.disabled=busy);updateCloudButtons();}
 function displayError(e){const t='未完成：'+(e?.message||e)+'；現有本機資料保留';setStatus(t,'🔴');notify(t,true);}
 function nameLocks(){const c=E.context();document.getElementById('i-h').readOnly=!!c;document.getElementById('i-pets').readOnly=!!c;}
@@ -164,7 +164,7 @@ async function prefillFamily(f){
  setStatus('家庭與毛寶名單已帶入・請選擇週期與趟次');
 }
 function formatMB(n){return n<1000000?(n/1000).toFixed(1)+' KB':(n/1000000).toFixed(1)+' MB';}
-function visitBytes(v){const text=new Blob([JSON.stringify(v.draft||{})]).size,photos=Object.values(v.photos||{}).reduce((n,s)=>n+new Blob([s]).size,0),reports=Object.values(v.reports||{}).reduce((n,b)=>n+(b?.size||0),0);return {text,photos,reports};}
+function visitBytes(v){const text=new Blob([JSON.stringify(v.draft||{})]).size,photos=Object.values(v.photos||{}).reduce((n,s)=>n+(typeof s==='string'?s.length:0),0),reports=Object.values(v.reports||{}).reduce((n,b)=>n+(b?.size||0),0);return {text,photos,reports};}
 async function refreshPending(){const q=await store.queued();pendingInfo.textContent=q.length?q.length+' 趟照護尚未完成雲端備份（本機已存）':'沒有待備份的照護趟次';if(!vault?.connected())pendingInfo.textContent+='；Drive 尚未連接。';}
 function schedule(){lastInteraction=Date.now();scheduleCloud();dirty=true;setStatus('照護內容已變更・本機暫存中');clearTimeout(saveTimer);if(E.context())saveTimer=setTimeout(()=>{if(busy||E.busy()){schedule();return;}idleTask=saveCurrent(false,false).catch(displayError).finally(()=>idleTask=null);},1800);}
 function cleanComparable(value){
@@ -246,7 +246,7 @@ function renderReports(v,container){
  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
  for(let n=1;n<=3;n++){
    const blob=v.reports?.[n];if(!(blob instanceof Blob)){container.append(cap('第 '+n+' 頁尚未產生'));continue;}
-   const url=URL.createObjectURL(blob);urls.push(url);const details=el('details');details.append(el('summary','第 '+n+' 頁高清日誌'));
+   const url=URL.createObjectURL(blob);urls.push(url);const details=el('details');details.append(el('summary','第 '+n+' 頁高清日誌・'+formatMB(blob.size)));
    const image=el('img','','archive-report');image.loading='lazy';image.src=url;image.alt='第 '+n+' 頁照護日誌';
    const a=el('a','下載高清圖');a.href=url;a.download='[ㄌㄌ照護]_'+v.date+'_0'+n+'.jpg';details.append(image,a);container.append(details);
  }
@@ -351,7 +351,7 @@ async function render(){
  const details=el('details');details.id='archive-summary';details.append(el('summary','週期健康與排泄統計'),summaryBox(p,visits));
  const list=el('details');list.id='archive-visit-list';list.append(el('summary','照護紀錄（'+visits.length+' 趟）'));
  for(const v of visits.sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))){
-   const d=card(el('strong',v.date+' '+v.visitLabel),cap((v.status==='completed'?'已歸檔':'未完成草稿')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
+   const d=card(el('strong',v.date+' '+v.visitLabel),cap((v.status==='completed'?'已完成':'尚未完成')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
    const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');d.append(line(button(v.status==='completed'?'開啟編輯':'繼續照護',()=>openVisit(v)),button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・原圖 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);})),viewer);list.append(d);
  }
  content.append(list,details);await refreshPending();
