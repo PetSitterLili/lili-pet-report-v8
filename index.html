@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.2｜正式本機試跑</title>
+    <title>ㄌㄌ照護日誌 V8.0.2｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -220,7 +220,7 @@
     </style>
 </head>
 <body>
-<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0.2 正式本機試跑｜照護資料保存在此裝置<br>雲端備份尚未啟用；完成後請下載三張高清日誌</div>
+<div style="padding:9px 12px;text-align:center;background:#E9E2F1;color:#59466D;font-size:12px;line-height:1.5">V8.0.2 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
@@ -1153,7 +1153,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     };
 
 </script>
-<!-- Preview: Google Identity deliberately not loaded. -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script type="module" src="archive-ui.mjs"></script>
 <script>
 (()=> {
