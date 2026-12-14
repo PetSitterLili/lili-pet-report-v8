@@ -21,10 +21,11 @@ export function resolveHeads(files){
  return results;
 }
 function stripLocal(record){const {syncState,photos,reports,...data}=record;return data;}
-export async function packageRecord(kind,record){
+export async function packageRecord(kind,record,{legacy=false}={}){
  assertId(record.id,prefix[kind]);const assets=[],refs={photos:{},reports:{}};
+ const reportOnly=kind==='visit'&&!legacy&&record.status==='completed'&&reportReady(record.reports);
  if(kind==='visit'){
-  for(const [slot,data] of Object.entries(record.photos||{})){
+  if(!reportOnly)for(const [slot,data] of Object.entries(record.photos||{})){
    if(!/^p\d+$/.test(slot)||typeof data!=='string'||!/^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(data))throw Error('原始照片格式不符');
    const blob=new Blob([data],{type:'text/plain'}),hash=await sha256(blob),role='original-photo',key=await sha256(record.id+'|'+slot+'|'+hash);
    refs.photos[slot]={key,hash};assets.push({key,hash,role,blob,name:record.id+'_'+slot+'_'+hash.slice(0,12)+'.dataurl',properties:{entity:record.id}});
@@ -35,7 +36,7 @@ export async function packageRecord(kind,record){
    refs.reports[page]={key,hash};assets.push({key,hash,role,blob,name:record.date+'_'+record.id+'_0'+page+'_'+hash.slice(0,12)+'.jpg',properties:{entity:record.id}});
   }
  }
- const payload={record:stripLocal(record),...(kind==='visit'?{refs}:{} )},payloadHash=await sha256(jsonBlob(payload));
+ const payload={record:{...stripLocal(record),...(reportOnly?{archiveMode:'report-only'}:{})},...(kind==='visit'?{refs}:{} )},payloadHash=await sha256(jsonBlob(payload));
  return {payload,payloadHash,assets};
 }
 async function readHead(vault,file){
@@ -116,7 +117,11 @@ export class SyncEngine{
        await store.acceptCloud(kind,restored,null,{hash:head.appProperties.hash,payloadHash:head.appProperties.payloadHash,remoteRevision:Number(head.appProperties.rev)});result.pulled++;continue;
       }
       if(kind==='visit'){const full=await store.get('visits',id);if(!full||full.revision!==row.revision)throw new Paused('本機趟次已變更');row=full;}
+      // Unfinished work stays safely on the device; only complete, three-page journals are uploaded.
+      if(kind==='visit'&&(row.status!=='completed'||!reportReady(row.reports)))continue;
       onProgress({phase:'prepare',kind,id});const pack=await packageRecord(kind,row);
+      // An older full-source upload may have finished immediately before upgrading. Recognize its exact payload without creating a competing revision.
+      if(kind==='visit'&&head&&Number(head.appProperties.rev)===row.revision&&head.appProperties.payloadHash!==pack.payloadHash&&Object.keys(row.photos||{}).length){const oldPack=await packageRecord(kind,row,{legacy:true});if(head.appProperties.payloadHash===oldPack.payloadHash){if(!body)await readHead(vault,head);await checkpoint(kind,row,head);continue;}}
       if(head&&head.appProperties.payloadHash===pack.payloadHash){if(!body)await readHead(vault,head);await checkpoint(kind,row,head);continue;}
       if(head&&(!cp||cp.hash!==head.appProperties.hash)){
        if(!cp||row.revision!==cp.localRevision)conflict('本機與雲端都有不同版本，不覆蓋任一份');
