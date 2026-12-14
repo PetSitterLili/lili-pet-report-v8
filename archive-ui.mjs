@@ -65,6 +65,7 @@ function describeRecord(kind,record){
  const counts=(d.stoolGroups||[]).filter(g=>g.count!==''||Object.keys(g.tags||{}).length||g.location);
  if(counts.length)lines.push('便便：'+counts.map(g=>(g.location?g.location+'：':'')+(g.count===''?'數量未填':g.count+' 份')+' '+Object.values(g.tags||{}).join('、')).join('；'));
  for(const [k,label] of [['i-f','飲食'],['i-w','飲水'],['i-p','排泄補充'],['i-m','健康補充'],['i-b','互動'],['i-t','小語'],['i-sa','環境補充']])if(fields[k])lines.push(label+'：'+fields[k]);
+ if(fields['i-report-name']?.trim())lines.push('本次日誌顯示名稱：'+fields['i-report-name']);
  const choices=(d.choices||[]).map(x=>x[1]).filter(Boolean);if(choices.length)lines.push('已選項目：'+choices.join('、'));
  const obs=(h.observations||[]).map(o=>o.label+'：'+o.choice+(o.phrase?'，'+o.phrase:'')+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(obs.length)lines.push(...obs);
  const med=(h.medical||[]).map(o=>o.label+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(h.other)med.push(h.other);if(med.length)lines.push('醫囑：'+med.join('、'));
@@ -138,13 +139,13 @@ function displayError(e){setStatus('未完成：'+(e?.message||e)+'；現有本�
 function nameLocks(){const c=E.context();document.getElementById('i-h').readOnly=!!c;document.getElementById('i-pets').readOnly=!!c;}
 function activeNames(f){return f.pets.filter(p=>p.active).map(p=>p.name);}
 function contextFor(v){return {id:v.id,familyId:v.familyId,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel};}
-function emptyDraft(f=null,v=null){return {schema:75,fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[{count:'',tags:{}}],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
+function emptyDraft(f=null,v=null){return {schema:75,fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-report-name':'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[{count:'',tags:{}}],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
 function identityMatches(f,d=E.capture()){return d.fields['i-h'].trim()===f.name&&d.fields['i-pets'].trim()===activeNames(f).join('、');}
 async function unassignedHasCareData(){
  const d=E.capture(),h=d.health||{};
- return Object.entries(d.fields).some(([k,v])=>!['i-s','i-h','i-pets'].includes(k)&&String(v).trim())||d.tags.length||d.choices.length||d.stoolGroups.some(g=>g.count!==''||g.location||Object.keys(g.tags).length)||h.manualFollow||h.observations?.length||h.medical?.length||h.body?.length||!!h.vomit||!!h.other||Object.values(d.petAssignments||{}).some(v=>Array.isArray(v)&&v.length)||Object.keys(d.legacyHealth).length||Object.keys(await E.photos()).length>0;
+ return Object.entries(d.fields).some(([k,v])=>!['i-s','i-h','i-pets','i-report-name'].includes(k)&&String(v).trim())||d.tags.length||d.choices.length||d.stoolGroups.some(g=>g.count!==''||g.location||Object.keys(g.tags).length)||h.manualFollow||h.observations?.length||h.medical?.length||h.body?.length||!!h.vomit||!!h.other||Object.values(d.petAssignments||{}).some(v=>Array.isArray(v)&&v.length)||Object.keys(d.legacyHealth).length||Object.keys(await E.photos()).length>0;
 }
-async function unassignedHasData(){const d=E.capture();return !!(d.fields['i-h'].trim()||d.fields['i-pets'].trim())||await unassignedHasCareData();}
+async function unassignedHasData(){const d=E.capture();return !!(d.fields['i-h'].trim()||d.fields['i-pets'].trim()||d.fields['i-report-name']?.trim())||await unassignedHasCareData();}
 async function prefillFamily(f){
  if(!f||E.context())return;
  // A family selection can fill identity only. Never relabel an existing unassigned care record.
@@ -162,7 +163,8 @@ function cleanComparable(value){
  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).filter(k=>!['petRefs','otherPetRefs','vomitPetRefs','notePetRefs'].includes(k)).sort().map(k=>[k,cleanComparable(value[k])]));
  return value;
 }
-function sameSnapshot(draft,photos,existing){return !!existing&&JSON.stringify(cleanComparable(draft))===JSON.stringify(cleanComparable(existing.draft))&&JSON.stringify(cleanComparable(photos))===JSON.stringify(cleanComparable(existing.photos));}
+function comparableDraft(draft){const d=structuredClone(draft);if(d?.fields&&!d.fields['i-report-name']?.trim())delete d.fields['i-report-name'];return cleanComparable(d);}
+function sameSnapshot(draft,photos,existing){return !!existing&&JSON.stringify(comparableDraft(draft))===JSON.stringify(comparableDraft(existing.draft))&&JSON.stringify(cleanComparable(photos))===JSON.stringify(cleanComparable(existing.photos));}
 async function saveCurrent(complete=false,force=false){
  const ctx=E.context();if(!ctx)return null;
  if(!dirty&&!force&&!complete&&working)return working;
@@ -210,7 +212,7 @@ async function startVisit(f,p,date,label,adopt){
    working=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:d,photos}));
    await E.replace(d,photos,{});dirty=false;selectedFamily=f.id;selectedPeriod=p.id;nameLocks();await render();setStatus('已帶入暫存・本機草稿已保存');return;
  }
- const d=emptyDraft(f,visit);working=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:d}));
+ const d=emptyDraft(f,visit);if(!E.context()&&identityMatches(f))d.fields['i-report-name']=E.capture().fields['i-report-name']||'';working=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:d}));
  await E.replace(d,{},{});dirty=false;selectedFamily=f.id;selectedPeriod=p.id;nameLocks();await render();setStatus('新趟次已建立・本機草稿已保存');
 }
 async function openVisit(v){
