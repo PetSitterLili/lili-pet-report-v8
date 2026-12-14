@@ -2,7 +2,7 @@
 export const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
 export const ACCOUNT='petsitterlili2025@gmail.com';
 const BASE='https://www.googleapis.com/drive/v3',UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
-const ROOT_NAME='ㄌㄌ保姆_數位照護日誌', APP='lili-report-v8', FIELDS='id,name,mimeType,parents,trashed,appProperties,size';
+const ROOT_NAME='ㄌㄌ保姆_數位照護日誌', APP='lili-report-v8', FIELDS='id,name,mimeType,parents,trashed,appProperties,size,md5Checksum';
 const FOLDER='application/vnd.google-apps.folder';
 const safe=s=>{if(typeof s!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(s))throw Error('無效雲端識別碼');return s;};
 const prop=(key,value)=>"appProperties has { key='"+safe(key)+"' and value='"+safe(value)+"' }";
@@ -18,7 +18,7 @@ export class DriveVault{
  async request(url,options={},raw=false,allowIncomplete=false){
   if(!this.token||Date.now()>=this.expires-10000)throw new AuthRequired();
   const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='www.googleapis.com'||!/^\/(drive\/v3\/|upload\/drive\/v3\/)/.test(u.pathname))throw Error('拒絕非指定 Drive API');
-  const res=await this.fetcher(u.toString(),{...options,cache:'no-store',signal:options.signal||AbortSignal.timeout(options.method==='POST'||options.method==='PUT'?120000:30000),headers:{Authorization:'Bearer '+this.token,...options.headers}});
+  let res;try{res=await this.fetcher(u.toString(),{...options,cache:'no-store',signal:options.signal||AbortSignal.timeout(options.method==='POST'||options.method==='PUT'?120000:45000),headers:{Authorization:'Bearer '+this.token,...options.headers}});}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('Drive 網路回應逾時，已保留本機，稍後續傳');throw e;}
   if(res.status===401){this.disconnect();throw new AuthRequired();}
   if(allowIncomplete&&res.status===308)return res;
   if(!res.ok){const err=Error('Drive 操作未完成（'+res.status+'）');err.status=res.status;throw err;}
@@ -94,10 +94,21 @@ export class DriveVault{
   safe(key);safe(hash);safe(role);if(await sha256(blob)!==hash)throw Error('本機檔案校驗不一致');
   await this.verifyRoot();
   const files=await this.find(key);
-  if(files.length){for(const file of files)await this.read(file,key,hash,role);return files[0];}
+  const receiptKey='verified-asset:'+this.root+':'+key;
+  const verify=async(file)=>{
+   this.validateFile(file,key,hash,role);
+   const meta=await this.metadata(file.id);this.validateFile(meta,key,hash,role);
+   const receipt=await this.store.cloudGet(receiptKey);
+   // Only reuse a previously SHA-256-verified file whose server checksum, ID and size still agree.
+   if(meta.md5Checksum&&receipt?.fileId===meta.id&&receipt.hash===hash&&receipt.md5===meta.md5Checksum&&Number(meta.size)===blob.size&&receipt.size===blob.size)return meta;
+   await this.read(meta,key,hash,role);
+   if(meta.md5Checksum&&Number(meta.size)===blob.size)await this.store.cloudPut(receiptKey,{fileId:meta.id,hash,md5:meta.md5Checksum,size:blob.size});
+   return meta;
+  };
+  if(files.length){for(const file of files)await verify(file);return files[0];}
   const id=await this.reserve(this.root+'-'+key),metadata={id,name,mimeType:blob.type||'application/octet-stream',parents:[this.root],appProperties:{...properties,liliApp:this.app,key,hash,role}};
   try{await this.upload(metadata,blob);}catch(e){if(e.status!==409)throw e;}
-  const meta=await this.metadata(id);await this.read(meta,key,hash,role);return meta;
+  const meta=await this.metadata(id);await verify(meta);return meta;
  }
 }
 export function requestGoogleToken(clientId,account=ACCOUNT){

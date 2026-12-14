@@ -91,7 +91,7 @@ export class SyncEngine{
    if(kind==='visit'){const state=record.status==='completed'&&!reportReady(record.reports)?'pending-render':'synced';await store.markSync(record.id,record.revision,state,{familyId:record.familyId,periodId:record.periodId,visitId:record.id,revision:record.revision});}
   }
   try{
-   check(shouldContinue);let graph=resolveHeads(await vault.inventory());
+   check(shouldContinue);onProgress({phase:'inventory'});let graph=resolveHeads(await vault.inventory());
    for(const kind of ['family','period','visit']){
     const local=kind==='visit'?await store.visitIndex():await store.list(tables[kind]),byId=new Map(local.map(v=>[v.id,v]));
     const ids=new Set([...byId.keys(),...[...graph.keys()].filter(k=>k.startsWith(kind+':')).map(k=>k.slice(kind.length+1))]);
@@ -115,7 +115,7 @@ export class SyncEngine{
        await store.acceptCloud(kind,restored,null,{hash:head.appProperties.hash,payloadHash:head.appProperties.payloadHash,remoteRevision:Number(head.appProperties.rev)});result.pulled++;continue;
       }
       if(kind==='visit'){const full=await store.get('visits',id);if(!full||full.revision!==row.revision)throw new Paused('本機趟次已變更');row=full;}
-      const pack=await packageRecord(kind,row);
+      onProgress({phase:'prepare',kind,id});const pack=await packageRecord(kind,row);
       if(head&&head.appProperties.payloadHash===pack.payloadHash){if(!body)await readHead(vault,head);await checkpoint(kind,row,head);continue;}
       if(head&&(!cp||cp.hash!==head.appProperties.hash)){
        if(!cp||row.revision!==cp.localRevision)conflict('本機與雲端都有不同版本，不覆蓋任一份');
@@ -125,7 +125,7 @@ export class SyncEngine{
       if(head&&row.revision<=Number(head.appProperties.rev))conflict('版本號不一致，停止上傳');
       const parent=head?.appProperties.hash||'-';
       if(kind==='visit')await store.markSync(id,row.revision,'syncing');
-      for(const asset of pack.assets){check(shouldContinue);await vault.put(asset);}
+      const totalBytes=pack.assets.reduce((n,a)=>n+a.blob.size,0);let doneBytes=0;for(let i=0;i<pack.assets.length;i++){const asset=pack.assets[i];check(shouldContinue);onProgress({phase:'asset',kind,id,index:i+1,total:pack.assets.length,doneBytes,totalBytes,role:asset.role});await vault.put(asset);doneBytes+=asset.blob.size;}onProgress({phase:'commit',kind,id,doneBytes,totalBytes});
       check(shouldContinue);
       const current=await store.get(tables[kind],id);if(!current||current.revision!==row.revision)throw new Paused('本機資料已更新');
       graph=resolveHeads(await vault.inventory());const fresh=graph.get(key);
