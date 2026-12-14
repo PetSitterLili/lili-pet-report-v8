@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.6｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.7｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -148,6 +148,14 @@
         #workflow-nav { position:fixed; z-index:30; left:max(0px,calc(var(--book-left,37px) - var(--bookmark-width,30px) + 2px)); top:max(8px,env(safe-area-inset-top)); bottom:8px; width:var(--bookmark-width,30px); display:flex; flex-direction:column; justify-content:center; gap:3px; overflow-y:auto; scrollbar-width:none; }
         #workflow-nav button { flex:0 0 auto; min-height:44px; border:1px solid #E6DED0; border-right:0; border-radius:9px 0 0 9px; background:#EEE7DB; color:var(--m-purple); font-family:inherit; font-size:12px; line-height:1; padding:4px 0; writing-mode:vertical-rl; text-orientation:upright; align-items:center; justify-content:center; display:flex; cursor:pointer; }
         #workflow-nav button[hidden]{display:none}
+        body[data-workspace-mode="setup"] .editor-container>.editor-section:not(#archive-panel),
+        body[data-workspace-mode="sealed"] .editor-container>.editor-section:not(#archive-panel):not(#output),
+        body[data-workspace-mode="sealed"] #output .btn-gen {display:none !important;}
+        body[data-workspace-mode="sealed"] #output .btn-dl {width:100%;flex:1}
+        body[data-workspace-mode="setup"] #workflow-nav [data-anchor]:not([data-anchor="basic"]),
+        body[data-workspace-mode="sealed"] #workflow-nav [data-anchor]:not([data-anchor="basic"]):not([data-anchor="output"]){display:none !important;}
+        #archive-next[hidden]{display:none!important}
+        #archive-panel .archive-card>strong{display:block;margin-bottom:8px}
         #workflow-nav button[aria-current="location"] { background:var(--m-purple); color:white; border-color:var(--m-purple); }
         #workflow-back { background:white!important; color:var(--m-purple)!important; }
         #workflow-family { position:sticky; top:0; z-index:20; background:#F8F5EE; border:1px solid #E6DED0; border-radius:12px; padding:8px 10px; margin:0 0 10px; color:var(--m-purple); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -234,14 +242,14 @@
         @supports(backdrop-filter:blur(8px)){#archive-panel .archive-button,.choice-pill,.v75-add,.v75-small{backdrop-filter:blur(8px)}}
     </style>
 </head>
-<body>
-<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.6 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
+<body data-workspace-mode="setup">
+<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.7 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.6</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.7</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -383,16 +391,16 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         </div>
         <div id="output" class="editor-section workflow-anchor"><div class="editor-title">📥 高清報告輸出</div><div class="btn-stack">
                 <button id="gen-1" class="btn btn-gen" onclick="generate(1)">🚀 產生第 01 頁高清圖</button>
-                <button id="dl-1" class="btn btn-dl" onclick="trigDL(1)">📥 下載</button>
+                <button id="dl-1" class="btn btn-dl" onclick="trigDL(1)">📥 下載第 01 頁</button>
             </div>
 <div class="btn-stack">
                 <button id="gen-2" class="btn btn-gen" onclick="generate(2)">🚀 產生第 02 頁高清圖</button>
-                <button id="dl-2" class="btn btn-dl" onclick="trigDL(2)">📥 下載</button>
+                <button id="dl-2" class="btn btn-dl" onclick="trigDL(2)">📥 下載第 02 頁</button>
             </div>
 <div class="btn-stack">
                 <button id="gen-3" class="btn btn-gen" onclick="generate(3)">🚀 產生第 03 頁高清圖</button>
-                <button id="dl-3" class="btn btn-dl" onclick="trigDL(3)">📥 下載</button>
-            </div><button id="archive-complete" type="button" class="btn btn-gen" style="width:100%;margin-top:14px" disabled>完成本次照護・本機歸檔</button></div><center><button id="archive-next" type="button" class="v75-add" disabled>下一戶／返回家庭選擇</button></center>
+                <button id="dl-3" class="btn btn-dl" onclick="trigDL(3)">📥 下載第 03 頁</button>
+            </div><button id="archive-complete" type="button" class="btn btn-gen" style="width:100%;margin-top:14px" disabled>完成本次照護・本機歸檔</button></div><center><button id="archive-next" type="button" class="v75-add" disabled>保存並切換家庭</button></center>
     </div>
 
     <div id="render-stage">
@@ -716,8 +724,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         }
         markAnchor(id);
     }
-    function jumpTo(id,record=true,behavior='smooth'){const el=document.getElementById(id);if(!el)return;if(record)rememberAnchor(id);else markAnchor(id);jumpLock=Date.now()+700;if(id==='basic')window.scrollTo({top:0,behavior});else el.scrollIntoView({behavior,block:'start'});}
-    function syncAnchorOnScroll(){if(Date.now()<jumpLock)return;let active='basic';for(const id of workflowIds){if(document.getElementById(id).getBoundingClientRect().top<=95)active=id;else break;}if(active!==currentAnchor)markAnchor(active);}
+    function jumpTo(id,record=true,behavior='smooth'){const mode=document.body.dataset.workspaceMode;if((mode==='setup'&&id!=='basic')||(mode==='sealed'&&!['basic','output'].includes(id)))id='basic';const el=document.getElementById(id);if(!el)return;if(record)rememberAnchor(id);else markAnchor(id);jumpLock=Date.now()+700;if(id==='basic')window.scrollTo({top:0,behavior});else el.scrollIntoView({behavior,block:'start'});}
+    function syncAnchorOnScroll(){if(Date.now()<jumpLock)return;let active='basic';for(const id of workflowIds){if(!document.getElementById(id).getClientRects().length)continue;if(document.getElementById(id).getBoundingClientRect().top<=95)active=id;else break;}if(active!==currentAnchor)markAnchor(active);}
     window.addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;syncAnchorOnScroll();});},{passive:true});
     workflowNav.querySelectorAll('[data-anchor]').forEach(b=>b.addEventListener('click',()=>{armWorkflowHistory();jumpTo(b.dataset.anchor);}));
     function restoreForward(){
@@ -1157,7 +1165,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         } catch(error) { ready = true; photoInputs.forEach(input => input.disabled = false); storageError(); }
     }
     async function generate(num,quiet=false) {
-        if (!ready || photoMoveBusy) return;
+        if (!ready || photoMoveBusy || document.body.dataset.workspaceMode==='sealed') return;
         if(num===2&&observationIssues().length){if(!quiet){alert(observationIssues().join('\n'));jumpTo('health');}return;}
         if(num===2&&Object.keys(legacyHealth).some(k=>['energy','appetite','mood'].includes(k))){alert('仍有舊版星等暫存，請先確認並選擇新版觀察樣態，或清除舊紀錄。');jumpTo('health');return;}
         await Promise.allSettled(Array.from(pendingPhotos));
@@ -1195,6 +1203,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
       busy:()=>photoMoveBusy||archiveLock||Array.from(document.querySelectorAll('.btn-gen')).some(b=>b.id.startsWith('gen-')&&b.disabled),
       onEdit:fn=>archiveEditHook=fn, revision:()=>revision,
       capture:()=>structuredClone(captureDraft()), roster:()=>roster(), observationIssues,
+      setWorkspaceMode(mode){document.body.dataset.workspaceMode=mode;},
       freeze(flag){archiveLock=flag;document.querySelectorAll('.editor-section:not(#archive-panel),#workflow-nav').forEach(e=>e.inert=flag);photoInputs.forEach(i=>i.disabled=flag||!ready);},
       async setIdentity(name,pets){
         if(!archiveLock||!ready||archiveContext)throw Error('目前工作區不能更換家庭');
@@ -1241,7 +1250,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-11',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-12',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1282,7 +1291,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.6');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.7');}
  }
  function watch(worker){
   if(!worker)return;
