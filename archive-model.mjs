@@ -22,7 +22,7 @@ export function verifyParents(visit,family,period){assertId(visit.id,'v');assert
 export function attachPetIds(draft,family,previousDraft=null){
  const result=structuredClone(draft),roster=family.pets,prior=previousDraft?.health||{};
  const map=(names,refs=[])=>Array.isArray(names)?names.map(name=>{const retained=refs.filter(r=>r.name===name&&r.petId&&roster.some(p=>p.id===r.petId));if(retained.length===1)return {name,petId:retained[0].petId};const active=roster.filter(p=>p.active&&p.name===name);const matches=active.length?active:roster.filter(p=>p.name===name);return {name,petId:matches.length===1?matches[0].id:null};}):[];
- const h=result.health;if(h){for(const k of ['observations','medical','body'])for(const item of h[k]||[]){const old=(prior[k]||[]).find(o=>o.key===item.key&&o.label===item.label);item.petRefs=map(item.pets,old?.petRefs);}h.otherPetRefs=map(h.otherPets,prior.otherPetRefs);h.vomitPetRefs=map(h.vomitPets,prior.vomitPetRefs);h.notePetRefs=map(h.notePets,prior.notePetRefs);}
+ const h=result.health;if(h){for(const k of ['observations','medical','body'])for(const item of h[k]||[]){const previous=(prior[k]||[]).filter(o=>o.key===item.key&&o.label===item.label);const refs=previous.flatMap(o=>o.petRefs||[]);item.petRefs=map(item.pets,[...new Map(refs.map(r=>[r.name+'|'+r.petId,r])).values()]);}h.otherPetRefs=map(h.otherPets,prior.otherPetRefs);h.vomitPetRefs=map(h.vomitPets,prior.vomitPetRefs);h.notePetRefs=map(h.notePets,prior.notePetRefs);}
  return result;
 }
 export function stoolStats(groups=[]){

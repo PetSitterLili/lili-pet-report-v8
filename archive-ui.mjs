@@ -238,6 +238,7 @@ async function next(){
 }
 async function finish(){
  const ctx=E.context();if(!ctx)throw Error('請先建立家庭、週期與趟次');
+ if(E.observationIssues().length){E.jump('health');throw Error(E.observationIssues().join('；'));}
  if(Object.keys(E.capture().legacyHealth||{}).some(k=>['energy','appetite','mood'].includes(k)))throw Error('請先確認舊版星等觀察');
  // Save the structured data and photos before rendering large images.
  const first=await saveCurrent(false,true);if(!first)throw Error('未能保存照護草稿');
