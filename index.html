@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.8｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.9｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -259,16 +259,38 @@
         .period-days small {font-size:12px}
         .period-days button[aria-pressed="true"] {background:var(--m-purple);color:white}
         #archive-panel #archive-visit-label {flex:1;width:auto;margin:0;padding:6px}
+        #archive-panel .family-search-results {display:grid;gap:5px;margin:4px 0 8px}
+        #archive-panel .family-search-results[hidden]{display:none}
+        #archive-panel .family-search-results button{text-align:left;width:100%;min-height:40px;white-space:normal}
+        #archive-panel .family-search-results .family-result-meta{font-size:12px;font-weight:400;color:var(--m-purple-light);display:block}
+        #archive-panel label.archive-adopt-label {display:flex;align-items:center;gap:5px;font-size:clamp(10px,3vw,12px);font-weight:400;white-space:nowrap;line-height:1.4;margin:8px 0}
+        #archive-panel label.archive-adopt-label input{flex:0 0 auto;width:15px;height:15px;margin:0;padding:0}
+        .editor-container .choice-row{align-items:center;gap:6px}
+        .editor-container .choice-clear{font-size:11px;line-height:1.3;min-height:30px;padding:4px 6px;margin-left:auto;white-space:nowrap;color:#81735F}
+        .editor-container .observation-note{margin:8px 0 0;font-size:13px;line-height:1.5}
+        .editor-container .observation-note[hidden]{display:none}
+        .chapter-output{margin:16px 0 2px;padding:10px;border:1px solid #E6DED0;border-radius:13px;background:#F8F5EE}
+        .chapter-output .chapter-output-status{font-size:12px;color:#81735F;margin:0 0 7px}
+        .chapter-output .btn-stack{margin:0;gap:6px}
+        .chapter-output .btn{font-size:12px;padding:10px 6px}
+        .chapter-output[data-state="rendered"]{background:#EDF3EA;border-color:#C5D4C0}
+        .chapter-output[data-state="rendered"] .chapter-output-status{color:#496749}
+        #workflow-nav [data-report-state="rendered"]{background:#DCE9D8;color:#496749;border-color:#B9CCB3}
+        #workflow-nav [data-report-state="rendered"][aria-current="location"]{background:#5D7959;color:white;border-color:#5D7959}
+        #workflow-nav [data-report-state="partial"]{background:#F1E3CE;color:#785B35;border-color:#D9C29E}
+        @keyframes output-nudge{0%,100%{box-shadow:none}50%{box-shadow:inset 0 0 0 2px #AF9768,0 0 7px #B79B6980;background:#F1DFB9;color:#6D542E}}
+        .output-nudge{animation:output-nudge .55s ease-in-out 3}
+        @media(prefers-reduced-motion:reduce){.output-nudge{animation:none;outline:2px solid #AF9768}}
     </style>
 </head>
 <body data-workspace-mode="setup">
-<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.8 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
+<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.9 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.8</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.9</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -348,7 +370,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             <div id="health" class="assessment-editor workflow-anchor"><div class="editor-subtitle">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-subtitle">🩺 健康與醫囑</div>
             <div id="medical-actions"></div>
             <div class="v75-inline"><label for="i-other-med">其他醫囑</label><input type="text" id="i-other-med" placeholder="執行內容（選填）" oninput="syncText()"></div><div class="pet-select" data-pets-for="other-med"></div>
-            <fieldset class="assessment-field v75-inline"><legend>有無嘔吐</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="vomit" value="有" onchange="syncText()"><span>有</span></label><label class="choice-pill"><input type="radio" name="vomit" value="無" onchange="syncText()"><span>無</span></label><button type="button" class="choice-clear" onclick="clearChoice('vomit')">清除</button></div></fieldset><div class="pet-select" data-pets-for="vomit"></div>
+            <fieldset class="assessment-field v75-inline"><legend>有無嘔吐</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="vomit" value="有" onchange="syncText()"><span>有</span></label><label class="choice-pill"><input type="radio" name="vomit" value="無" onchange="syncText()"><span>無</span></label><button type="button" class="choice-clear" onclick="clearChoice('vomit')">清除</button></div></fieldset><div class="pet-select" data-pets-for="vomit"></div><textarea id="i-vomit-note" class="observation-note" rows="2" placeholder="嘔吐補充：顏色、內容物、份量、時間等…" oninput="syncText()" hidden></textarea>
             <div id="body-observations"></div><div id="legacy-health" class="v75-preview" hidden></div>
             <label class="choice-pill"><input id="follow-flag" type="checkbox" onchange="syncText()"> ⚑ 後續需持續留意（內部）</label>
             </div>
@@ -399,7 +421,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             <div class="tag-container safety-checks" style="margin-top:10px;">
                 <div class="tag-btn" onclick="tg(this)">✅玩具零食已收好</div><div class="tag-btn" onclick="tg(this)">✅電器安全巡查</div><div class="tag-btn" onclick="tg(this)">✅門窗維持原樣</div><div class="tag-btn" onclick="tg(this)">✅所有動線已依需求固定妥當</div><div class="tag-btn" onclick="tg(this)">✅除濕機已倒水</div><div id="legacy-window-tag" class="tag-btn" hidden onclick="tg(this)">✅門窗鎖閉確認</div><label class="choice-pill"><input type="checkbox" name="garbage" value="垃圾已打包帶走" onchange="syncText()"><span>✅垃圾已打包帶走</span></label>
             </div>
-            <fieldset class="assessment-field safety-options"><legend>燈具</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="lights" value="燈具維持原樣" onchange="syncText()"><span>燈具維持原樣</span></label><label class="choice-pill"><input type="radio" name="lights" value="燈具皆已關閉" onchange="syncText()"><span>燈具皆已關閉</span></label><button type="button" class="choice-clear" onclick="clearChoice('lights')">清除</button></div></fieldset><fieldset class="assessment-field safety-options"><legend>✅環境清潔</legend><div class="choice-row">
+            <fieldset class="assessment-field safety-options"><legend>💡 燈具</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="lights" value="燈具維持原樣" onchange="syncText()"><span>燈具維持原樣</span></label><label class="choice-pill"><input type="radio" name="lights" value="燈具皆已關閉" onchange="syncText()"><span>燈具皆已關閉</span></label><button type="button" class="choice-clear" onclick="clearChoice('lights')">清除</button></div></fieldset><fieldset class="assessment-field safety-options"><legend>✅環境清潔</legend><div class="choice-row">
                 <label class="choice-pill"><input type="checkbox" name="cleaning" value="已吸塵" onchange="syncText()"><span>已吸塵</span></label>
                 <label class="choice-pill"><input type="checkbox" name="cleaning" value="已掃地" onchange="syncText()"><span>已掃地</span></label>
             </div></fieldset>
@@ -472,7 +494,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
     const STORAGE_KEY = 'lili-report-v8-live:v1:draft';
     const dbName = 'LiliReportV8Live_Working';
-    const fields = ['i-h','i-pets','i-report-name','i-other-med','i-f','i-w','i-p','i-m','i-b','i-t','i-sa','i-s','urine-count-1','urine-count-2'];
+    const fields = ['i-h','i-pets','i-report-name','i-other-med','i-vomit-note','i-f','i-w','i-p','i-m','i-b','i-t','i-sa','i-s','urine-count-1','urine-count-2'];
     const observationDefs=[
       ['energy','精神活力',[
         ['活力充沛','今天活動力十足，對周遭環境保持著探索的興趣。'],
@@ -493,6 +515,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         ['保持距離','今天比較傾向保留自己的空間，我們也尊重孩子的步調。'],
         ['較為警戒','今天對周遭動靜較為警戒，以減少打擾的方式陪伴。']]]
     ];
+    const stoolAbnormal=new Set(['偏乾','稍軟','稀便','顏色偏深','顏色偏淺','色澤異常','份量偏少','份量偏多','顆粒狀','細條狀','未成形']);
     const stoolDefs=[['moist','水分',['水分適中','偏乾','稍軟','稀便']],['color','色澤',['色澤均勻','顏色偏深','顏色偏淺','色澤異常']],['amount','份量',['份量充足','份量適中','份量偏少','份量偏多']],['shape','型態',['成形良好','顆粒狀','細條狀','未成形']]];
     const medicalDefs=[['feed','已餵藥'],['apply','已擦藥'],['eye','已點眼藥'],['ear','已點耳藥'],['supplement','已餵保養品']];
     const bodyDefs=[['soft','軟便'],['diarrhea','腹瀉'],['straining','排便困難'],['appetite-change','食慾變化'],['skin','皮膚異常'],['discharge','眼鼻分泌物']];
@@ -555,17 +578,18 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const head=make('div','v75-inline'),label=make('label','count-label','便便 '),count=make('input');
         count.type='number';count.min='0';count.step='1';count.inputMode='numeric';count.placeholder='份數';count.className='poop-n';count.value=typeof data.count==='string'?data.count:String(data.count??'');count.addEventListener('input',()=>syncText());
         label.append(count,document.createTextNode(' 份'));head.append(make('strong','poop-number'),label);
-        const del=controlButton('移除',()=>{if(box.querySelector('.poop-n').value||box.querySelector('.poop-location').value||box.querySelector('input:checked')){if(!confirm('移除這組便便紀錄？'))return;}box.remove();if(!root.children.length)addPoopGroup({},false);numberPoopGroups();syncText();});del.classList.add('poop-delete');head.append(del);box.append(head);
+        const del=controlButton('移除',()=>{if(box.querySelector('.poop-n').value||box.querySelector('.poop-location').value||box.querySelector('.poop-note').value||box.querySelector('input:checked')){if(!confirm('移除這組便便紀錄？'))return;}box.remove();if(!root.children.length)addPoopGroup({},false);numberPoopGroups();syncText();});del.classList.add('poop-delete');head.append(del);box.append(head);
         const loc=make('input','poop-location');loc.type='text';loc.placeholder='砂盆位置（選填）';loc.value=data.location||'';loc.addEventListener('input',()=>syncText());box.append(loc);
         for(const [id,title,options] of stoolDefs){const field=make('fieldset','assessment-field'),legend=make('legend','',title),row=make('div','choice-row');
             options.forEach(v=>{const pill=choicePill(key+'-'+id,v,'radio');const input=pill.querySelector('input');input.dataset.stoolField=id;input.checked=data.tags?.[id]===v;row.append(pill);});
             row.append(controlButton('清除',()=>{row.querySelectorAll('input').forEach(i=>i.checked=false);syncText();},'choice-clear'));field.append(legend,row);box.append(field);}
+        const note=make('textarea','observation-note poop-note');note.rows=2;note.placeholder='補充這組便便的異常情形（例如顏色、質地、份量變化）';note.setAttribute('aria-label','這組便便的補充說明');note.value=typeof data.note==='string'?data.note:'';note.hidden=!note.value&&!Object.values(data.tags||{}).some(v=>stoolAbnormal.has(v));note.addEventListener('input',()=>syncText());box.append(note);
         root.append(box);numberPoopGroups();if(save)syncText();
     }
     function numberPoopGroups(){const groups=[...document.querySelectorAll('.poop-group')];groups.forEach((g,i)=>{g.querySelector('.poop-number').textContent='第 '+(i+1)+' 組';g.querySelector('.poop-delete').hidden=groups.length===1;});}
-    function collectPoop(){return [...document.querySelectorAll('.poop-group')].map(g=>{const n=g.querySelector('.poop-n');return {count:n.value,valid:n.value!==''&&n.validity.valid&&/^\d+$/.test(n.value)&&Number.isSafeInteger(Number(n.value)),location:g.querySelector('.poop-location').value.trim(),tags:Object.fromEntries([...g.querySelectorAll('input[data-stool-field]:checked')].map(i=>[i.dataset.stoolField,i.value]))};});}
+    function collectPoop(){return [...document.querySelectorAll('.poop-group')].map(g=>{const n=g.querySelector('.poop-n');return {count:n.value,valid:n.value!==''&&n.validity.valid&&/^\d+$/.test(n.value)&&Number.isSafeInteger(Number(n.value)),location:g.querySelector('.poop-location').value.trim(),note:g.querySelector('.poop-note').value.trim(),tags:Object.fromEntries([...g.querySelectorAll('input[data-stool-field]:checked')].map(i=>[i.dataset.stoolField,i.value]))};});}
     function stoolSentence(groups=collectPoop()){
-        const meaningful=groups.filter(g=>g.count!==''||g.location||Object.keys(g.tags).length);
+        const meaningful=groups.filter(g=>g.count!==''||g.location||g.note||Object.keys(g.tags).length);
         if(!meaningful.length)return '';
         const valid=meaningful.filter(g=>g.valid),positive=valid.filter(g=>Number(g.count)>0);
         const total=positive.reduce((a,g)=>a+Number(g.count),0),incomplete=meaningful.some(g=>!g.valid);
@@ -579,6 +603,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         if(noCount.length)sentence+=(sentence?'':'便便觀察：')+(sentence?'另外觀察到':'')+noCount.join('；')+'。';
         const zeros=valid.filter(g=>Number(g.count)===0&&g.location);
         if(zeros.length&&total>0)sentence+=zeros.map(g=>g.location+'未觀察到便便').join('；')+'。';
+        groups.forEach((g,i)=>{if(g.note)sentence+=(g.location?g.location:'第 '+(i+1)+' 組便便')+'補充：'+g.note+'。';});
         return sentence;
     }
     function addObservationGroup(key,groupKey=key){
@@ -628,7 +653,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         buildObservationControls();
         function buildRows(root,defs,prefix,title){
             const field=make('fieldset','assessment-field v75-card');field.append(make('legend','',title));
-            defs.forEach(([id,label])=>{const row=make('div','v75-med-row'),key=prefix+'-'+id,pill=choicePill(prefix,label,'checkbox',()=>{if(!pill.querySelector('input').checked)delete assignments[key];syncText();});pill.querySelector('input').id=key;const pets=make('div','pet-select');pets.dataset.petsFor=key;row.append(pill,pets);field.append(row);});
+            defs.forEach(([id,label])=>{const row=make('div','v75-med-row'),key=prefix+'-'+id,pill=choicePill(prefix,label,'checkbox',()=>{if(!pill.querySelector('input').checked){const note=document.getElementById('note-'+key);if(note?.value.trim()&&!confirm('取消這個觀察並清除它的補充說明？')){pill.querySelector('input').checked=true;return;}if(note)note.value='';delete assignments[key];}syncText();});pill.querySelector('input').id=key;const pets=make('div','pet-select');pets.dataset.petsFor=key;row.append(pill,pets);if(prefix==='body'){const note=make('textarea','observation-note');note.id='note-'+key;note.rows=2;note.placeholder=label+'：補充實際觀察到的情形…';note.hidden=true;note.addEventListener('input',()=>syncText());fields.push(note.id);row.append(note);}field.append(row);});
             root.append(field);
         }
         buildRows(document.getElementById('medical-actions'),medicalDefs,'med','醫囑執行紀錄');
@@ -637,8 +662,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     function readHealth(){
         return {observations:observationDefs.flatMap(([key,label,options])=>obsGroups(key).map(g=>{const groupKey=g.dataset.group,choice=obsChoice(g),def=options.find(x=>x[0]===choice);return {key,label,choice,phrase:document.getElementById('phrase-'+groupKey).value.trim(),follow:!!def?.[2],pets:obsPets(g),...(groupKey===key?{}:{groupKey})};}).filter(o=>o.choice)),
           medical:medicalDefs.filter(([key])=>document.getElementById('med-'+key).checked).map(([key,label])=>({key,label,pets:selectedPets('med-'+key)})),
-          body:bodyDefs.filter(([key])=>document.getElementById('body-'+key).checked).map(([key,label])=>({key,label,pets:selectedPets('body-'+key)})),
-          other:document.getElementById('i-other-med').value.trim(),otherPets:selectedPets('other-med'),vomit:chosen('vomit'),vomitPets:selectedPets('vomit'),notePets:selectedPets('note'),manualFollow:document.getElementById('follow-flag').checked};
+          body:bodyDefs.filter(([key])=>document.getElementById('body-'+key).checked).map(([key,label])=>({key,label,pets:selectedPets('body-'+key),note:document.getElementById('note-body-'+key).value.trim()})),
+          other:document.getElementById('i-other-med').value.trim(),otherPets:selectedPets('other-med'),vomit:chosen('vomit'),vomitNote:document.getElementById('i-vomit-note').value.trim(),vomitPets:selectedPets('vomit'),notePets:selectedPets('note'),manualFollow:document.getElementById('follow-flag').checked};
     }
     function followReasons(health=readHealth(),groups=collectPoop()){
         const reasons=health.observations.filter(o=>o.follow).map(o=>(o.pets.length?o.pets.join('、')+'：':'')+o.choice);
@@ -650,6 +675,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     }
     function renderHealth(){
         if(chosen('vomit')!=='有')delete assignments.vomit;
+        const vomitNote=document.getElementById('i-vomit-note');vomitNote.hidden=chosen('vomit')!=='有'&&!vomitNote.value.trim();
+        bodyDefs.forEach(([key])=>{const note=document.getElementById('note-body-'+key);note.hidden=!document.getElementById('body-'+key).checked&&!note.value.trim();});
         updatePetPickers();
         const h=readHealth(),summary=document.getElementById('stg-assessment');summary.replaceChildren();
         observationDefs.forEach(([key,label])=>{
@@ -666,7 +693,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const lines=h.medical.map(o=>'✅ '+(o.pets.length?o.pets.join('、')+'：':'')+o.label);
         if(h.other)lines.push('其他醫囑：'+petPrefix('other-med')+h.other);
         if(h.vomit)lines.push('嘔吐觀察：'+(h.vomit==='有'?petPrefix('vomit')+'有觀察到嘔吐':'未觀察到嘔吐'));
-        h.body.forEach(o=>lines.push('身體觀察：'+(o.pets.length?o.pets.join('、')+'：':'')+o.label));
+        if(h.vomitNote)lines.push('嘔吐補充：'+h.vomitNote);
+        h.body.forEach(o=>lines.push('身體觀察：'+(o.pets.length?o.pets.join('、')+'：':'')+o.label+(o.note?'（'+o.note+'）':'')));
         if(legacyHealth.toilet)lines.push('原排泄觀察：'+legacyHealth.toilet);
         renderDetails('stg-medical-options',lines);
         const note=document.getElementById('i-m').value;document.getElementById('stg-m').textContent=note.trim()?petPrefix('note')+note:'';
@@ -713,6 +741,37 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     const workflowIds=['basic','food','water','toilet','health','interaction','environment','output'];
     const workflowNav=document.getElementById('workflow-nav');
     const navKey='lili-care-workflow-v2:'+location.pathname;
+    const chapterDefs=[{n:1,anchors:['food','water'],last:'water'},{n:2,anchors:['toilet','health'],last:'health'},{n:3,anchors:['interaction','environment'],last:'environment'}];
+    const remindedChapters=new Set(),chapterPanels=new Map();let chapterReminderTimer;
+    for(const def of chapterDefs){
+        const section=document.getElementById(def.last).closest('.editor-section'),panel=make('div','chapter-output'),status=make('div','chapter-output-status'),row=make('div','btn-stack');
+        status.setAttribute('role','status');const gen=controlButton('產生第 0'+def.n+' 頁',()=>document.getElementById('gen-'+def.n).click(),'btn btn-gen');
+        const dl=controlButton('下載第 0'+def.n+' 頁',()=>trigDL(def.n),'btn btn-dl');row.append(gen,dl);panel.append(status,row);section.append(panel);chapterPanels.set(def.n,{panel,status,gen,dl,section});
+    }
+    function refreshChapterOutputs(){
+        let count=0;
+        for(const def of chapterDefs){
+            const rendered=!!pageBlobs[def.n],p=chapterPanels.get(def.n),busy=document.getElementById('gen-'+def.n).disabled;
+            if(rendered)count++;
+            const state=rendered?'rendered':'pending',label=busy?'正在產生第 0'+def.n+' 頁…':rendered?'第 0'+def.n+' 頁已產生・可下載':'第 0'+def.n+' 頁尚未產生';
+            p.panel.dataset.state=state;if(p.status.textContent!==label)p.status.textContent=label;
+            p.gen.disabled=busy;p.dl.disabled=!rendered||busy;p.dl.classList.toggle('active',rendered&&!busy);p.gen.textContent=rendered?'重新產生':'產生第 0'+def.n+' 頁';
+            for(const id of def.anchors)workflowNav.querySelector('[data-anchor="'+id+'"]').dataset.reportState=state;
+        }
+        const out=workflowNav.querySelector('[data-anchor="output"]');out.dataset.reportState=count===3?'rendered':count?'partial':'pending';out.title='已產生 '+count+' / 3 頁';
+        out.setAttribute('aria-label','輸出，已產生 '+count+' / 3 頁');
+    }
+    function nudgeChapter(event){
+        if(!event.isTrusted||!ready||archiveLock||!['active','editing','care'].includes(document.body.dataset.workspaceMode))return;
+        const target=event.target;if(!(target instanceof Element)||target.closest('.chapter-output'))return;
+        if(event.type==='click'&&!target.closest('.tag-btn'))return;
+        const def=chapterDefs.find(d=>{const p=chapterPanels.get(d.n),anchor=document.getElementById(d.last);return p.section.contains(target)&&(anchor.contains(target)||!!(anchor.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));});
+        if(!def||remindedChapters.has(def.n)||pageBlobs[def.n])return;
+        clearTimeout(chapterReminderTimer);const ctx=archiveContext?.id;
+        chapterReminderTimer=setTimeout(()=>{if(archiveLock||archiveContext?.id!==ctx||pageBlobs[def.n]||remindedChapters.has(def.n))return;remindedChapters.add(def.n);const out=workflowNav.querySelector('[data-anchor="output"]'),panel=chapterPanels.get(def.n).panel;for(const el of [out,panel]){el.classList.remove('output-nudge');void el.offsetWidth;el.classList.add('output-nudge');setTimeout(()=>el.classList.remove('output-nudge'),1800);}},850);
+    }
+    for(const type of ['change','input','click'])document.addEventListener(type,nudgeChapter);
+    refreshChapterOutputs();
     let currentAnchor='basic', workflowTrail=['basic'], jumpLock=0, scrollFrame=0, leaveBusy=false, navigationPending=false, interactionSincePop=false, restoringHistory=false;
     const routeState=()=>history.state?.liliWorkflow===navKey?history.state:null;
     const validTrail=t=>Array.isArray(t)&&t.length>0&&t.every(id=>workflowIds.includes(id));
@@ -822,12 +881,18 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             alert('暫存未能完成，請先保留此畫面，並下載已完成的報告。');
         }
     }
-    function invalidate() {
+    function pageSignature(n){return document.getElementById('page-'+n).innerHTML;}
+    function invalidate(force=false) {
         revision++;
-        pageBlobs = {};
+        if(force){pageBlobs={};remindedChapters.clear();clearTimeout(chapterReminderTimer);}
+        for(const n of [1,2,3]){
+            if(pageBlobs[n]&&pageBlobs[n].signature===pageSignature(n))continue;
+            delete pageBlobs[n];
+            document.getElementById('dl-'+n).classList.remove('active');
+            if(!document.getElementById('gen-'+n).disabled)document.getElementById('gen-'+n).innerText='🚀 產生第 0'+n+' 頁高清圖';
+        }
+        refreshChapterOutputs();
         if(ready&&!archiveLock)archiveEditHook?.();
-        document.querySelectorAll('.btn-dl').forEach(b => b.classList.remove('active'));
-        [1,2,3].forEach(n => document.getElementById(`gen-${n}`).innerText = `🚀 產生第 0${n} 頁高清圖`);
     }
     photoInputs.forEach((input, order) => {
         input.dataset.order = order;
@@ -950,7 +1015,6 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         return get('i-report-name')||get('i-pets')||get('i-h')||'';
     }
     function syncText(save = true) {
-        if (save) invalidate();
         const family = document.getElementById('i-h').value;
         const pet = reportDisplayName() || ' ';
         document.getElementById('i-report-name').placeholder='預設：'+(document.getElementById('i-pets').value.trim()||family.trim()||'毛寶名單');
@@ -974,7 +1038,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         if (comfort) addBadge(tagBox,'🏠室內溫濕舒適度：' + comfort.value);
         renderHealth();
         renderCareOptions();
-        if (save) persistDraft();
+        if (save){invalidate();persistDraft();}
     }
     function chosen(name) { return document.querySelector('input[name="' + name + '"]:checked')?.value || ''; }
     function checkedValues(name) { return Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map(i => i.value); }
@@ -1025,6 +1089,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         document.getElementById('stg-f').innerText = note.trim() ? '補充說明：\n' + note : '';
         const waterRemaining=chosen('water-remaining');
         renderDetails('stg-w-options',[...(waterRemaining?['抵達時剩餘水量：'+waterRemaining]:[]),...checkedValues('water-actions').map(value=>'✅'+value)]);
+        document.querySelectorAll('.poop-group').forEach(g=>{const note=g.querySelector('.poop-note');note.hidden=!note.value.trim()&&![...g.querySelectorAll('input[data-stool-field]:checked')].some(i=>stoolAbnormal.has(i.value));});
         const toilet = [], poop = stoolSentence();
         if (poop) toilet.push(poop);
         const preview=document.getElementById('poop-preview');preview.hidden=!poop;preview.textContent=poop;
@@ -1192,7 +1257,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         syncText(false);
         const version = revision;
         btn.disabled = true; btn.innerText = '⚡ 高清圖產生中...'; dlBtn.classList.remove('active');
-        delete pageBlobs[num];
+        delete pageBlobs[num];refreshChapterOutputs();
         try {
             const target = document.getElementById(`page-${num}`);
             await document.fonts.ready;
@@ -1205,10 +1270,10 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const names = ['01飲食管理','02生理監控','03互動與驗收'];
             const n = new Date();
             const ts = `${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}`;
-            pageBlobs[num] = {blob,name:`[ㄌㄌ照護]_${petName}_${names[num-1]}_${ts}.jpg`};
+            pageBlobs[num] = {blob,signature:pageSignature(num),name:`[ㄌㄌ照護]_${petName}_${names[num-1]}_${ts}.jpg`};
             btn.innerText = '✅ 成功'; dlBtn.classList.add('active'); if(!quiet)alert(`✅ 第 0${num} 頁高清報告已備妥！`);
         } catch(error) { btn.innerText = '❌ 請重試'; if(!quiet)alert('圖片尚未準備完成，請確認網路後重新產生。'); }
-        finally { btn.disabled = false; }
+        finally { btn.disabled = false;refreshChapterOutputs(); }
     }
     function trigDL(num) {
         if (!pageBlobs[num]) return;
@@ -1232,7 +1297,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         await writeDB('state',store=>store.put(draft,'draft'));
         document.getElementById('i-h').value=name;document.getElementById('i-pets').value=pets;document.getElementById('i-report-name').value=draft.fields['i-report-name']||'';
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
-        invalidate();syncText(false);
+        invalidate(true);syncText(false);
       },
       async flushWorkingDraft(){
         if(!ready||!archiveLock)throw Error('工作區尚未安全鎖定');
@@ -1254,12 +1319,12 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
         photoInputs.forEach(i=>clearPhotoMirror(i));document.querySelectorAll('.photo-expandable').forEach(g=>setPhotoExpanded(g,false));
         applyDraft(draft);for(const i of photoInputs)if(photos[i.dataset.id])updateMirror(i,photos[i.dataset.id]);
-        invalidate();for(const n of [1,2,3])if(reports[n] instanceof Blob){pageBlobs[n]={blob:reports[n],name:'[ㄌㄌ照護]_'+(draft.fields?.['i-report-name']||draft.fields?.['i-h']||'未命名')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}
-        jumpTo('basic');
+        invalidate(true);for(const n of [1,2,3])if(reports[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(draft.fields?.['i-report-name']||draft.fields?.['i-h']||'未命名')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}
+        refreshChapterOutputs();jumpTo('basic');
       },
       async renderAll(){const result={};for(const n of [1,2,3]){if(!pageBlobs[n])await generate(n,true);if(pageBlobs[n])result[n]=pageBlobs[n].blob;}return result;},
       reports:()=>Object.fromEntries(Object.entries(pageBlobs).map(([k,v])=>[k,v.blob])),
-      restoreReports(reports){for(const n of [1,2,3])if(reports?.[n] instanceof Blob){pageBlobs[n]={blob:reports[n],name:'[ㄌㄌ照護]_'+(document.getElementById('i-report-name').value.trim()||document.getElementById('i-h').value||'未命名')+'_'+(archiveContext?.date||'')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}},
+      restoreReports(reports){for(const n of [1,2,3])if(reports?.[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(document.getElementById('i-report-name').value.trim()||document.getElementById('i-h').value||'未命名')+'_'+(archiveContext?.date||'')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}refreshChapterOutputs();},
       jump:jumpTo
     };
 
@@ -1269,7 +1334,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-13',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-14',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1310,7 +1375,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.8');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.9');}
  }
  function watch(worker){
   if(!worker)return;
