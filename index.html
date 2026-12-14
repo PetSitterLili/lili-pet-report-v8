@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.7｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.8｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -240,16 +240,35 @@
         .choice-pill:has(input:checked),.tag-btn.active {background:linear-gradient(145deg,#ECE2D2,#D9CBB5);color:#584A37}
         .editor-container .safety-checks .tag-btn.active,.editor-container .safety-checks .choice-pill:has(input:checked),.editor-container .safety-options .choice-pill:has(input:checked) {background:linear-gradient(135deg,#9B896D,#75634C);color:white}
         @supports(backdrop-filter:blur(8px)){#archive-panel .archive-button,.choice-pill,.v75-add,.v75-small{backdrop-filter:blur(8px)}}
+        .editor-container {--section-title:15px;--field-title:14px;--minor-title:13px}
+        .editor-subtitle,.editor-section>span.field-label,#archive-panel .archive-card>strong,#archive-panel .archive-step strong {
+            font-size:var(--section-title);font-weight:700;color:var(--m-purple)
+        }
+        .editor-subtitle {margin:16px 0 8px}
+        .editor-section>label.field-label,.editor-container .assessment-field>legend,.poop-number,.v75-inline>label:first-child {
+            font-size:var(--field-title);font-weight:700
+        }
+        .editor-container .v75-card .assessment-field>legend,.food-subheading {font-size:var(--minor-title);font-weight:600}
+        @media(max-width:380px){.editor-container .editor-title{font-size:16px}}
+        .period-calendar {margin:8px 0}
+        .period-calendar .archive-line {justify-content:space-between}
+        .period-calendar button {min-height:36px;min-width:0;border:1px solid #E6DED0;border-radius:8px;background:var(--m-bg);color:var(--m-purple);font:inherit}
+        .period-calendar .archive-line button {width:42px}
+        .period-calendar .archive-line strong {font-size:var(--field-title)}
+        .period-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:6px 0}
+        .period-days small {font-size:12px}
+        .period-days button[aria-pressed="true"] {background:var(--m-purple);color:white}
+        #archive-panel #archive-visit-label {flex:1;width:auto;margin:0;padding:6px}
     </style>
 </head>
 <body data-workspace-mode="setup">
-<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.7 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
+<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.8 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.7</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.8</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -326,7 +345,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             </div>
             <div id="poop-groups"></div><button type="button" class="v75-add" id="add-poop">＋ 新增一組便便紀錄</button><div id="poop-preview" class="v75-preview" hidden></div><div class="urine-row"><label class="count-label">尿塊 1 <input type="number" id="urine-count-1" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 1 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 1 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-1" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-1')">清除</button></div></fieldset><p id="urine-warning-1" class="field-warning" role="status" hidden></p></div><div class="urine-row"><label class="count-label">尿塊 2 <input type="number" id="urine-count-2" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 2 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 2 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-2" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-2')">清除</button></div></fieldset><p id="urine-warning-2" class="field-warning" role="status" hidden></p></div><div id="urine-preview" class="v75-preview" hidden></div>
             <textarea id="i-p" rows="2" placeholder="詳細描述..." oninput="syncText()"></textarea>
-            <div id="health" class="assessment-editor workflow-anchor"><div class="editor-title">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-title">🩺 健康與醫囑</div>
+            <div id="health" class="assessment-editor workflow-anchor"><div class="editor-subtitle">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-subtitle">🩺 健康與醫囑</div>
             <div id="medical-actions"></div>
             <div class="v75-inline"><label for="i-other-med">其他醫囑</label><input type="text" id="i-other-med" placeholder="執行內容（選填）" oninput="syncText()"></div><div class="pet-select" data-pets-for="other-med"></div>
             <fieldset class="assessment-field v75-inline"><legend>有無嘔吐</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="vomit" value="有" onchange="syncText()"><span>有</span></label><label class="choice-pill"><input type="radio" name="vomit" value="無" onchange="syncText()"><span>無</span></label><button type="button" class="choice-clear" onclick="clearChoice('vomit')">清除</button></div></fieldset><div class="pet-select" data-pets-for="vomit"></div>
@@ -1250,7 +1269,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-12',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-13',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1291,7 +1310,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.7');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.8');}
  }
  function watch(worker){
   if(!worker)return;
