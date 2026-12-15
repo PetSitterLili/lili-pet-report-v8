@@ -21,6 +21,17 @@ export function resolveHeads(files){
  return results;
 }
 function stripLocal(record){const {syncState,photos,reports,...data}=record;return data;}
+ // Display names only: never use these to resolve or validate cloud objects.
+ function safeReportNamePart(value,max=60){
+  const clean=String(value??'').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]/g,' ').replace(/\s+/g,' ').trim().replace(/^[. ]+|[. ]+$/g,'');
+  return Array.from(clean).slice(0,max).join('').trim();
+ }
+ function reportBackupName(record,page,hash){
+  const family=safeReportNamePart(record.draft?.fields?.['i-h'])||'家庭未命名';
+  const date=record.date,slot=safeReportNamePart(record.visitLabel,24);
+  const pages={'1':'01飲食與補水','2':'02生理與醫囑','3':'03互動與驗收'};
+  return [family,date,slot,pages[page],record.id,hash.slice(0,12)].filter(Boolean).join('_')+'.jpg';
+ }
 export async function packageRecord(kind,record,{legacy=false}={}){
  assertId(record.id,prefix[kind]);const assets=[],refs={photos:{},reports:{}};
  const reportOnly=kind==='visit'&&!legacy&&record.status==='completed'&&reportReady(record.reports);
@@ -33,7 +44,7 @@ export async function packageRecord(kind,record,{legacy=false}={}){
   for(const [page,blob] of Object.entries(record.reports||{})){
    if(!/^[123]$/.test(page)||!(blob instanceof Blob)||blob.type!=='image/jpeg'||!blob.size)throw Error('高清報告格式不符');
    const hash=await sha256(blob),role='report-jpeg',key=await sha256(record.id+'|report-'+page+'|'+hash);
-   refs.reports[page]={key,hash};assets.push({key,hash,role,blob,name:record.date+'_'+record.id+'_0'+page+'_'+hash.slice(0,12)+'.jpg',properties:{entity:record.id}});
+   refs.reports[page]={key,hash};assets.push({key,hash,role,blob,name:reportBackupName(record,page,hash),properties:{entity:record.id}});
   }
  }
  const payload={record:{...stripLocal(record),...(reportOnly?{archiveMode:'report-only'}:{})},...(kind==='visit'?{refs}:{} )},payloadHash=await sha256(jsonBlob(payload));
