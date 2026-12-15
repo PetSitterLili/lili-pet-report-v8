@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.11｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.12｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -282,7 +282,7 @@
         #workflow-nav [data-anchor="output"]{touch-action:pan-y;user-select:none}
         #output-drawer{position:fixed;z-index:32;overflow:hidden;pointer-events:none;visibility:hidden;border-radius:0 15px 15px 0;max-height:calc(100dvh - 24px)}
         #output-drawer[data-visible="true"]{visibility:visible;pointer-events:auto}
-        #output-drawer .drawer-inner{box-sizing:border-box;background:#FAF7F0;border:1px solid #D9CDB9;border-left:0;border-radius:0 15px 15px 0;padding:10px;box-shadow:0 5px 16px #75634C26;transform:translateX(-101%);transition:transform .22s cubic-bezier(.2,.7,.25,1);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+        #output-drawer .drawer-inner{box-sizing:border-box;background:#FAF7F0;border:1px solid #D9CDB9;border-left:0;border-radius:0 15px 15px 0;padding:10px;box-shadow:0 5px 16px #75634C26;transform:translateX(-101%);transition:transform .22s cubic-bezier(.2,.7,.25,1);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:none}
         #output-drawer[data-open="true"] .drawer-inner{transform:translateX(0)}
         #output-drawer[data-dragging="true"] .drawer-inner{transition:none}
         #output-drawer .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:5px;touch-action:pan-y;user-select:none;color:var(--m-purple);font-size:14px;font-weight:700;padding:3px 0 8px}
@@ -306,13 +306,13 @@
     </style>
 </head>
 <body data-workspace-mode="setup">
-<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.11 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
+<div style="padding:9px 12px;text-align:center;background:#F0E9DD;color:#75634C;font-size:12px;line-height:1.5">V8.0.12 正式照護日誌｜照護資料先保存在本機<br>連接 Google Drive 後同步；完成後請確認備份狀態</div>
     <div class="ui-header">
         <h1>嘉義寵物保姆 ㄌㄌ</h1>
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.11</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.12</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -392,7 +392,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             <div id="health" class="assessment-editor workflow-anchor"><div class="editor-subtitle">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-subtitle">🩺 健康與醫囑</div>
             <div id="medical-actions"></div>
             <div class="v75-inline"><label for="i-other-med">其他醫囑</label><input type="text" id="i-other-med" placeholder="執行內容（選填）" oninput="syncText()"></div><div class="pet-select" data-pets-for="other-med"></div>
-            <fieldset class="assessment-field v75-inline"><legend>有無嘔吐</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="vomit" value="有" onchange="syncText()"><span>有</span></label><label class="choice-pill"><input type="radio" name="vomit" value="無" onchange="syncText()"><span>無</span></label><button type="button" class="choice-clear" onclick="clearChoice('vomit')">清除</button></div></fieldset><div class="pet-select" data-pets-for="vomit"></div><textarea id="i-vomit-note" class="observation-note" rows="2" placeholder="嘔吐補充：顏色、內容物、份量、時間等…" oninput="syncText()" hidden></textarea>
+            <fieldset class="assessment-field v75-inline"><legend>有無嘔吐</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="vomit" value="有" onchange="changeVomitChoice(this.value)"><span>有</span></label><label class="choice-pill"><input type="radio" name="vomit" value="無" onchange="changeVomitChoice(this.value)"><span>無</span></label><button type="button" class="choice-clear" onclick="clearChoice('vomit')">清除</button></div></fieldset><div class="pet-select" data-pets-for="vomit"></div><textarea id="i-vomit-note" class="observation-note" rows="2" placeholder="嘔吐補充：顏色、內容物、份量、時間等…" oninput="syncText()" hidden></textarea><div id="vomit-note-warning" class="field-warning" role="status" hidden>舊嘔吐補充與目前選項不一致，不會列入新輸出的報告。可改選「有」或按「清除」處理。</div>
             <div id="body-observations"></div><div id="legacy-health" class="v75-preview" hidden></div>
             <label class="choice-pill"><input id="follow-flag" type="checkbox" onchange="syncText()"> ⚑ 後續需持續留意（內部）</label>
             </div>
@@ -695,9 +695,23 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         groups.forEach(g=>{if(g.valid&&Number(g.count)===0)return;Object.values(g.tags).forEach(tag=>{if(stoolMap[tag])reasons.push(stoolMap[tag]);});});
         if(health.manualFollow)reasons.push('手動標記持續留意');return [...new Set(reasons)];
     }
+    let lastVomitChoice='';
+    function changeVomitChoice(next){
+        const previous=lastVomitChoice,note=document.getElementById('i-vomit-note');
+        const set=value=>document.querySelectorAll('input[name="vomit"]').forEach(i=>i.checked=i.value===value);
+        if(next!=='有'&&note.value.trim()&&!confirm('確定取消嘔吐紀錄並清除原本的補充說明？')){
+            set(previous);return;
+        }
+        set(next);
+        if(next!=='有'){note.value='';delete assignments.vomit;}
+        syncText();
+    }
     function renderHealth(){
-        if(chosen('vomit')!=='有')delete assignments.vomit;
-        const vomitNote=document.getElementById('i-vomit-note');vomitNote.hidden=chosen('vomit')!=='有'&&!vomitNote.value.trim();
+        lastVomitChoice=chosen('vomit');
+        if(lastVomitChoice!=='有')delete assignments.vomit;
+        const vomitNote=document.getElementById('i-vomit-note'),stale=lastVomitChoice!=='有'&&!!vomitNote.value.trim();
+        vomitNote.hidden=lastVomitChoice!=='有'&&!stale;
+        document.getElementById('vomit-note-warning').hidden=!stale;
         bodyDefs.forEach(([key])=>{const note=document.getElementById('note-body-'+key);note.hidden=!document.getElementById('body-'+key).checked&&!note.value.trim();});
         updatePetPickers();
         const h=readHealth(),summary=document.getElementById('stg-assessment');summary.replaceChildren();
@@ -715,7 +729,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const lines=h.medical.map(o=>'✅ '+(o.pets.length?o.pets.join('、')+'：':'')+o.label);
         if(h.other)lines.push('其他醫囑：'+petPrefix('other-med')+h.other);
         if(h.vomit)lines.push('嘔吐觀察：'+(h.vomit==='有'?petPrefix('vomit')+'有觀察到嘔吐':'未觀察到嘔吐'));
-        if(h.vomitNote)lines.push('嘔吐補充：'+h.vomitNote);
+        if(h.vomit==='有'&&h.vomitNote)lines.push('嘔吐補充：'+h.vomitNote);
         h.body.forEach(o=>lines.push('身體觀察：'+(o.pets.length?o.pets.join('、')+'：':'')+o.label+(o.note?'（'+o.note+'）':'')));
         if(legacyHealth.toilet)lines.push('原排泄觀察：'+legacyHealth.toilet);
         renderDetails('stg-medical-options',lines);
@@ -817,21 +831,21 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     function drawerSwipeResult(dx,dy,opening){return Math.abs(dx)>Math.abs(dy)*1.2&&(opening?dx>=38:dx<=-38);}
     function bindDrawerSwipe(surface,opening){
         surface.addEventListener('pointerdown',e=>{
-            if(!drawerAllowed()||e.button>0||(!opening&&!drawerOpen)||(!opening&&e.target.closest('button')))return;
+            if(!drawerAllowed()||!e.isPrimary||e.button>0||(!opening&&!drawerOpen)||(!opening&&e.target.closest('button')))return;
             drawerGesture={id:e.pointerId,x:e.clientX,y:e.clientY,opening:opening&&!drawerOpen,started:false,surface};
         });
-        surface.addEventListener('pointermove',e=>{
+        window.addEventListener('pointermove',e=>{
             const g=drawerGesture;if(!g||g.id!==e.pointerId||g.surface!==surface)return;
             const dx=e.clientX-g.x,dy=e.clientY-g.y;
             if(!g.started){
                 if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){drawerGesture=null;return;}
                 if(Math.abs(dx)<9||Math.abs(dx)<=Math.abs(dy)*1.2|| (g.opening?dx<0:dx>0))return;
                 g.started=true;showDrawerPreview();outputDrawer.dataset.dragging='true';
-                try{surface.setPointerCapture(e.pointerId);}catch{}
+                // Touch has implicit capture on the original child. Do not transfer capture to its ancestor.
             }
             if(e.cancelable)e.preventDefault();
             const w=outputDrawer.offsetWidth,offset=g.opening?Math.max(-w,Math.min(0,-w+dx)):Math.max(-w,Math.min(0,dx));drawerInner.style.transform='translateX('+offset+'px)';
-        });
+        },{passive:false});
         function finish(e,cancel=false){
             const g=drawerGesture;if(!g||g.id!==e.pointerId||g.surface!==surface)return;
             drawerGesture=null;if(!g.started)return;
@@ -839,7 +853,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const success=!cancel&&drawerSwipeResult(e.clientX-g.x,e.clientY-g.y,g.opening);
             if(g.opening?success:!success)openOutputDrawer();else closeOutputDrawer();
         }
-        surface.addEventListener('pointerup',e=>finish(e));surface.addEventListener('pointercancel',e=>finish(e,true));surface.addEventListener('lostpointercapture',e=>finish(e,true));
+        window.addEventListener('pointerup',e=>finish(e));window.addEventListener('pointercancel',e=>finish(e,true));
     }
     bindDrawerSwipe(outBookmark,true);bindDrawerSwipe(drawerInner,false);
     outBookmark.addEventListener('click',e=>{if(Date.now()<suppressDrawerClickUntil){e.preventDefault();return;}if(drawerOpen)closeOutputDrawer();else openOutputDrawer();});
@@ -1202,7 +1216,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         renderDetails('stg-p-options',toilet);
     }
     function tg(button) { button.classList.toggle('active'); if(button.id==='legacy-window-tag'&&!button.classList.contains('active'))button.hidden=true; syncText(); }
-    function clearChoice(name) { document.querySelectorAll(`input[name="${name}"]`).forEach(i => i.checked = false); if(name==='vomit')delete assignments.vomit; syncText(); }
+    function clearChoice(name) { if(name==='vomit'){changeVomitChoice('');return;} document.querySelectorAll(`input[name="${name}"]`).forEach(i => i.checked = false); syncText(); }
     function stageFor(input) {
         let id = input.getAttribute('onchange').match(/'([^']+)'/)[1];
         if (['stg-p25','stg-p36','stg-p32'].includes(id)) id += '-wrap';
@@ -1438,7 +1452,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-16',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-17',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1479,7 +1493,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.11');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.12');}
  }
  function watch(worker){
   if(!worker)return;
