@@ -89,6 +89,23 @@ export function outingProgress(visits){
  const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(careComplete).length,outputReady:g.records.filter(v=>v.renderState==='ready').length}));
  return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(careComplete).length,outputReadyJournals:visits.filter(v=>v.renderState==='ready').length,pendingOutputJournals:visits.filter(v=>v.status==='completed'&&v.renderState!=='ready').length,groups:rows};
 }
+// Read-only history presentation; IDs, not dates or labels, determine outing identity.
+export function historyByDate(visits,{familyId,periodId,today=localDate()}={}){
+ const scope=visits.filter(v=>!v.removedAt&&(!familyId||v.familyId===familyId)&&(!periodId||v.periodId===periodId));
+ const groups=outingProgress(scope).groups.map(g=>{
+  const first=g.records[0],order=first.outingAreas?.map(a=>a.id)||[];
+  const records=[...g.records].sort((a,b)=>order.indexOf(a.areaId)-order.indexOf(b.areaId)||a.id.localeCompare(b.id));
+  const createdAt=records.map(v=>v.createdAt||'').sort()[0]||'';
+  const resume=records.find(v=>!careComplete(v))||null;
+  return {...g,records,date:first.date,visitLabel:first.visitLabel||'',periodId:first.periodId,familyId:first.familyId,createdAt,resumeId:resume?.id||null};
+ }).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)||a.key.localeCompare(b.key));
+ const dates=[];
+ for(const g of groups){
+  if(dates.at(-1)?.date!==g.date)dates.push({date:g.date,outings:[]});
+  dates.at(-1).outings.push(g);
+ }
+ return {dates,todayIncomplete:groups.filter(g=>g.date===today&&g.completed<g.expected)};
+}
 export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){
  const result=structuredClone(draft),roster=family.pets,prior=previousDraft?.health||{};

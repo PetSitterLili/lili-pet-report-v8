@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newFamily,newPeriod,newVisit,newOuting,makeAreas,historyByDate} from '../archive-model.mjs';
+const today='2026-12-17',yesterday='2026-12-16';
+const f=newFamily('虛構家',['測試貓']),p=newPeriod(f.id,yesterday,today),q=newPeriod(f.id,today,today),other=newFamily('虛構他戶'),op=newPeriod(other.id,today,today),areas=makeAreas(['一樓','二樓']);
+const make=()=>newOuting(f.id,p.id,today,'早',areas);
+test('same-date same-label outings remain distinct',()=>{const a=make(),b=make(),r=historyByDate([...a,...b],{familyId:f.id,today});assert.equal(r.dates[0].outings.length,2);assert.equal(r.todayIncomplete.length,2);assert.ok(r.dates[0].outings.every(g=>g.records.length===2));});
+test('zone order uses original snapshot, not input order',()=>{const a=make();assert.deepEqual(historyByDate([...a].reverse(),{today}).dates[0].outings[0].records.map(v=>v.areaName),['一樓','二樓']);});
+test('legacy single visits are not merged with same labels',()=>{const a=make(),b=newVisit(f.id,p.id,today,'早'),c=newVisit(f.id,p.id,today,'早');assert.equal(historyByDate([...a,b,c],{today}).dates[0].outings.length,3);});
+test('today excludes complete and historical outings; resume picks unfinished region',()=>{const a=make();a[0].status='completed';const b=make().map(v=>({...v,status:'completed'})),c=newVisit(f.id,p.id,yesterday,'晚');const r=historyByDate([...a,...b,c],{today});assert.equal(r.todayIncomplete.length,1);assert.equal(r.todayIncomplete[0].resumeId,a[1].id);assert.deepEqual(r.dates.map(d=>d.date),[today,yesterday]);});
+test('family and period scopes exclude other records',()=>{const a=make(),b=newVisit(f.id,q.id,today,''),c=newVisit(other.id,op.id,today,'早');assert.equal(historyByDate([...a,b,c],{familyId:f.id,today}).todayIncomplete.length,2);assert.equal(historyByDate([...a,b,c],{familyId:f.id,periodId:p.id,today}).todayIncomplete.length,1);});
+test('removed group is excluded; unknown region cannot be invented',()=>{const a=make().map(v=>({...v,removedAt:'2026-12-17T00:00:00Z'}));const b=make();b[0].status='completed';const r=historyByDate([...a,b[0]],{today});assert.equal(r.todayIncomplete.length,1);assert.equal(r.todayIncomplete[0].expected,2);assert.equal(r.todayIncomplete[0].resumeId,null);});
+test('model does not mutate records',()=>{const a=make(),before=JSON.stringify(a);historyByDate(a,{today});assert.equal(JSON.stringify(a),before);});
+test('unknown and custom labels are preserved independently',()=>{const a=newVisit(f.id,p.id,today,''),b=newVisit(f.id,p.id,today,'臨時加訪');const r=historyByDate([a,b],{today});assert.deepEqual(new Set(r.dates[0].outings.map(g=>g.visitLabel)),new Set(['','臨時加訪']));});
