@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.15｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.16｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -316,7 +316,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.15</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.16</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -417,7 +417,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             <div class="photo-box-edit ratio-43" style="width:100%; margin-bottom:10px;">
                 <span>📷 上傳主打星橫照</span><img src=""><input type="file" data-id="p25" onchange="pv(this, 'stg-p25')">
             </div>
-            <span class="field-label">📸 暖心互動組圖 (6 豎)</span>
+            <span class="field-label">📸 暖心互動組圖（豎照）</span>
             <div class="photo-grid-edit">
                 <div class="photo-box-edit"><span>📷1</span><img src=""><input type="file" data-id="p26" onchange="pv(this, 'stg-p26')"></div>
                 <div class="photo-box-edit"><span>📷2</span><img src=""><input type="file" data-id="p27" onchange="pv(this, 'stg-p26')"></div>
@@ -426,7 +426,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 <div class="photo-box-edit"><span>📷5</span><img src=""><input type="file" data-id="p30" onchange="pv(this, 'stg-p26')"></div>
                 <div class="photo-box-edit"><span>📷6</span><img src=""><input type="file" data-id="p31" onchange="pv(this, 'stg-p26')"></div>
             </div>
-            <span class="field-label">📸 追加互動新圖 (1橫+2豎)</span>
+            <span class="field-label">📸 追加互動新圖（橫照與豎照）</span>
             <div class="photo-box-edit ratio-43" style="width:100%; margin-bottom:6px;">
                 <span>📷 追加橫照</span><img src=""><input type="file" data-id="p36" onchange="pv(this, 'stg-p36')">
             </div>
@@ -750,7 +750,12 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     buildHealthControls();
 
 
-    // Keep original storage key and photo slot IDs; expansion is UI only.
+    // Legacy p1…p50 remain unchanged. New numeric IDs encode a stable photo group
+    // and sequence; the same key reconstructs its location after a reload/restore.
+    const dynamicStages=['stg-p1','stg-p7','stg-p13','stg-p19','stg-p25','stg-p26','stg-p36','stg-p37','stg-p32'];
+    const photoGroups=new Map(),DYNAMIC_BASE=1000000;
+    const inputStage=i=>i.getAttribute('onchange').match(/'([^']+)'/)[1];
+    function groupInputs(g){return [...g.grid.querySelectorAll('input[data-id]')];}
     function setPhotoExpanded(grid,expanded) {
         const extra=Array.from(grid.querySelectorAll('[data-extra="true"]'));
         if(!expanded && extra.some(box=>box.querySelector('img').getAttribute('src'))) expanded=true;
@@ -767,17 +772,64 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const grid=box.closest('.photo-expandable');
         if(grid&&box.dataset.extra==='true') setPhotoExpanded(grid,true);
     }
-    document.querySelectorAll('.editor-container .photo-grid-edit').forEach(grid=>{
-        const boxes=Array.from(grid.querySelectorAll('.photo-box-edit'));
-        if(boxes.length!==10)return;
-        grid.classList.add('photo-expandable');
-        boxes.slice(6).forEach(box=>box.dataset.extra='true');
-        const button=document.createElement('button');
-        button.type='button';button.className='photo-expand-toggle';
-        grid.after(button);
-        button.addEventListener('click',()=>setPhotoExpanded(grid,button.getAttribute('aria-expanded')!=='true'));
-        setPhotoExpanded(grid,false);
-    });
+    for(const stage of dynamicStages){
+        const inputs=photoInputs.filter(i=>inputStage(i)===stage);
+        if(!inputs.length)throw Error('找不到照片區塊 '+stage);
+        const first=inputs[0].parentElement;
+        let grid=first.closest('.photo-grid-edit');
+        if(!grid){grid=make('div','photo-grid-edit');grid.style.gridTemplateColumns='1fr';first.before(grid);grid.append(first);}
+        const g={stage,grid,base:inputs.length,wide:first.classList.contains('ratio-43')};photoGroups.set(stage,g);
+        let insertAfter=grid;
+        if(inputs.length===10){
+            grid.classList.add('photo-expandable');inputs.slice(6).forEach(i=>i.parentElement.dataset.extra='true');
+            const toggle=make('button','photo-expand-toggle');toggle.type='button';grid.after(toggle);insertAfter=toggle;
+            toggle.addEventListener('click',()=>setPhotoExpanded(grid,toggle.getAttribute('aria-expanded')!=='true'));setPhotoExpanded(grid,false);
+        }
+        const add=make('button','photo-expand-toggle photo-add-one','＋ 新增照片');add.type='button';
+        add.setAttribute('aria-label','新增照片 '+stage);insertAfter.after(add);
+        add.onclick=()=>{
+            if(!ready||archiveLock||photoMoveBusy||document.body.dataset.workspaceMode==='sealed')return;
+            // Prefer a free existing slot; after all are occupied allocate one more.
+            let slot=groupInputs(g).find(i=>!hasPhoto(i)&&!i.dataset.loading);
+            if(!slot)slot=allocatePhotoSlot(g);
+            if(slot.parentElement.dataset.extra==='true')setPhotoExpanded(grid,true);
+            try{if(slot.showPicker)slot.showPicker();else slot.click();}catch{slot.click();}
+        };
+    }
+    function dynamicSlotInfo(id){
+        const m=/^p([1-9]\d*)$/.exec(id);if(!m)return null;
+        const n=Number(m[1]),group=Math.floor(n/DYNAMIC_BASE)-1,seq=n%DYNAMIC_BASE;
+        if(!Number.isSafeInteger(n)||group<0||group>=dynamicStages.length||seq<1)return null;
+        return {group:photoGroups.get(dynamicStages[group]),seq};
+    }
+    function ensurePhotoSlot(id){
+        const old=photoInputs.find(i=>i.dataset.id===id);if(old)return old;
+        const info=dynamicSlotInfo(id);if(!info)throw Error('未辨識的照片位置 '+id+'，保留原資料，停止切換');
+        const {group:g,seq}=info,box=make('div','photo-box-edit'+(g.wide?' ratio-43':'')),input=make('input');
+        box.dataset.dynamic='true';input.type='file';input.dataset.id=id;input.dataset.sequence=String(seq);
+        input.setAttribute('aria-label','追加照片 '+(g.base+seq));
+        input.setAttribute('onchange',"pv(this, '"+g.stage+"')");
+        box.append(make('span','','📷'+(g.base+seq)),make('img'),input);
+        const next=groupInputs(g).find(i=>Number(i.dataset.sequence)>seq);
+        g.grid.insertBefore(box,next?.parentElement||null);
+        photoInputs.push(input);bindPhotoInput(input,1000+seq);
+        return input;
+    }
+    function allocatePhotoSlot(g){
+        const max=groupInputs(g).reduce((n,i)=>Math.max(n,Number(i.dataset.sequence)||0),0);
+        const seq=max+1;if(seq>=DYNAMIC_BASE)throw Error('照片位置超出範圍');
+        return ensurePhotoSlot('p'+((dynamicStages.indexOf(g.stage)+1)*DYNAMIC_BASE+seq));
+    }
+    function validatePhotoKeys(keys){
+        for(const id of keys)if(!photoInputs.some(i=>i.dataset.id===id)&&!dynamicSlotInfo(id))throw Error('未辨識的照片位置 '+id+'，保留原資料');
+    }
+    function pruneDynamicSlots(keep=new Set()){
+        for(let i=photoInputs.length-1;i>=0;i--){
+            const input=photoInputs[i];if(input.parentElement.dataset.dynamic==='true'&&!keep.has(input.dataset.id)){
+                input.parentElement.remove();photoInputs.splice(i,1);
+            }
+        }
+    }
     const workflowIds=['basic','food','water','toilet','health','interaction','environment','output'];
     const workflowNav=document.getElementById('workflow-nav');
     const navKey='lili-care-workflow-v2:'+location.pathname;
@@ -1052,9 +1104,9 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         refreshChapterOutputs();
         if(ready&&!archiveLock)archiveEditHook?.();
     }
-    photoInputs.forEach((input, order) => {
+    function bindPhotoInput(input,order){
         input.dataset.order = order;
-        input.disabled = true;
+        input.disabled = !ready||archiveLock||photoMoveBusy;
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'photo-remove'; button.textContent = '刪除'; button.hidden = true;
         button.setAttribute('aria-label', `刪除照片 ${input.dataset.id}`);
@@ -1070,7 +1122,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             }
         },true);
         input.addEventListener('contextmenu',e=>{if(hasPhoto(input))e.preventDefault();});
-    });
+    }
+    photoInputs.forEach(bindPhotoInput);
     const req = indexedDB.open(dbName, 1);
     req.onupgradeneeded = e => {
         e.target.result.createObjectStore('photos');
@@ -1088,6 +1141,13 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const request = db.transaction(storeName,'readonly').objectStore(storeName).get(key);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
+        });
+    }
+    function readAllPhotos(){
+        return new Promise((resolve,reject)=>{
+            const tx=db.transaction('photos','readonly'),store=tx.objectStore('photos'),out={};
+            const req=store.openCursor();req.onsuccess=()=>{const c=req.result;if(c){out[c.key]=c.value;c.continue();}};
+            tx.oncomplete=()=>resolve(out);tx.onerror=tx.onabort=()=>reject(tx.error||Error('照片讀取未完成'));
         });
     }
     function writeDB(storeName, action) {
@@ -1118,10 +1178,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             try { draft = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch(error) { draft = null; }
         }
         applyDraft(draft);
-        await Promise.all(photoInputs.map(async input => {
-            const data=await readDB('photos',input.dataset.id);
-            if(data)updateMirror(input,data);
-        }));
+        const photos=await readAllPhotos();validatePhotoKeys(Object.keys(photos));
+        for(const [id,data] of Object.entries(photos))if(data)updateMirror(ensurePhotoSlot(id),data);
     }
     function applyDraft(draft) {
         fields.forEach(id=>document.getElementById(id).value=id==='i-s'?'ㄌㄌ':'');
@@ -1268,7 +1326,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     const photoAreaLabels={food:'飲食',water:'飲水',toilet:'排泄',health:'健康',interaction:'互動',environment:'環境'};
     function photoArea(input){return Object.keys(photoAreas).find(k=>photoAreas[k].includes(stageFor(input).id));}
     function hasPhoto(input){return !!input.parentElement.querySelector('img').getAttribute('src');}
-    function areaSlots(key){return photoInputs.filter(i=>photoArea(i)===key);}
+    function areaSlots(key){return [...document.querySelectorAll('.editor-container .photo-box-edit input')].filter(i=>photoArea(i)===key);}
     function clearPhotoMirror(input){const box=input.parentElement,img=box.querySelector('img');img.removeAttribute('src');img.style.display='none';box.querySelector('span').style.display='';box.querySelector('.photo-remove').hidden=true;box.querySelector('.photo-move').hidden=true;box.classList.remove('has-photo');input.value='';stageFor(input).querySelector('[data-stg="'+input.dataset.id+'"]')?.remove();refreshExtraPhotoButton(box);syncMedicalVisibility();}
     function atomicMove(source,target,allowSwap){
         return new Promise((resolve,reject)=>{
@@ -1316,9 +1374,12 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         region.value=initial||photoArea(source);
         function refresh(){slot.replaceChildren();const same=region.value===photoArea(source);
             areaSlots(region.value).forEach((target,i)=>{if(target===source||hasPhoto(target)&&!same)return;const o=make('option','',(i+1)+' 號位置'+(hasPhoto(target)?'（交換）':'（空白）'));o.value=target.dataset.id;slot.append(o);});
-            if(!slot.options.length){const o=make('option','','此區沒有可用位置');o.value='';slot.append(o);}submit.disabled=!slot.value;
+            for(const g of photoGroups.values())if(photoAreas[region.value].includes(g.stage+(['stg-p25','stg-p36','stg-p32'].includes(g.stage)?'-wrap':''))){
+                const o=make('option','', '新增位置（'+({'stg-p25':'主打星橫照','stg-p26':'互動組圖','stg-p36':'追加橫照','stg-p37':'追加豎照'}[g.stage]||photoAreaLabels[region.value])+'）');o.value='new:'+g.stage;slot.append(o);
+            }
+            submit.disabled=!slot.value;
         }
-        const submit=controlButton('確認移動',async()=>{const target=photoInputs.find(i=>i.dataset.id===slot.value);if(!target)return;const swap=hasPhoto(target)&&photoArea(source)===photoArea(target);moveDialog.close();const ok=await movePhoto(source,target,swap);if(ok)jumpTo(photoArea(target));});
+        const submit=controlButton('確認移動',async()=>{const target=slot.value.startsWith('new:')?allocatePhotoSlot(photoGroups.get(slot.value.slice(4))):photoInputs.find(i=>i.dataset.id===slot.value);if(!target)return;const swap=hasPhoto(target)&&photoArea(source)===photoArea(target);moveDialog.close();const ok=await movePhoto(source,target,swap);if(ok)jumpTo(photoArea(target));});
         region.addEventListener('change',refresh);slot.addEventListener('change',()=>submit.disabled=!slot.value);
         moveDialog.append(make('div','v75-hint','跨區只移入空白位置；同區可以交換順序。'),region,slot,submit,controlButton('取消',()=>moveDialog.close()));refresh();moveDialog.showModal();
     }
@@ -1375,7 +1436,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     }
     function pv(input) {
         const file = input.files[0]; if (!file || !ready || photoMoveBusy || archiveLock) return;
-        const version = (photoVersions[input.dataset.id] || 0) + 1; photoVersions[input.dataset.id] = version;
+        const version = (photoVersions[input.dataset.id] || 0) + 1; photoVersions[input.dataset.id] = version;input.dataset.loading='true';
         const task = (async () => {
             try {
                 const data=await prepareCarePhoto(file);
@@ -1384,7 +1445,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 if (photoVersions[input.dataset.id] !== version) return;
                 updateMirror(input,data); invalidate();queueChapterNudge(photoArea(input));
             } catch(error) { alert('這張照片無法讀取或儲存，請重新選擇。'); }
-            finally { input.value = ''; }
+            finally { if(photoVersions[input.dataset.id]===version)delete input.dataset.loading; input.value = ''; }
         })();
         pendingPhotos.add(task); task.finally(() => pendingPhotos.delete(task));
     }
@@ -1421,9 +1482,13 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const target = document.getElementById(`page-${num}`);
             await document.fonts.ready;
             await Promise.all(Array.from(target.querySelectorAll('img')).map(img => img.decode()));
-            const canvas = await html2canvas(target,{useCORS:true,scale:3.5,backgroundColor:'#FFFDF9',logging:false});
+            const expanded=Array.from(target.querySelectorAll('[data-stg]')).some(el=>dynamicSlotInfo(el.dataset.stg));
+            const width=target.scrollWidth,height=target.scrollHeight;
+            const scale=expanded?Math.min(3.5,Math.sqrt(16000000/(width*height)),16000/Math.max(width,height)):3.5;
+            if(expanded&&scale<1)throw Error('照片過多，頁面超過安全輸出尺寸');
+            const canvas = await html2canvas(target,{useCORS:true,scale,backgroundColor:'#FFFDF9',logging:false});
             const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',0.9));
-            if (!blob) throw new Error('Image export failed');
+            if (!blob||!canvas.width||!canvas.height) throw new Error('Image export failed');
             if (version !== revision) { btn.innerText = '內容已更新，請重新產生'; return; }
             const petName = reportDisplayName() || '未命名';
             const names = ['01飲食管理','02生理監控','03互動與驗收'];
@@ -1431,7 +1496,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const ts = `${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}`;
             pageBlobs[num] = {blob,signature:pageSignature(num),name:`[ㄌㄌ照護]_${petName}_${names[num-1]}_${ts}.jpg`};
             btn.innerText = '✅ 成功'; dlBtn.classList.add('active'); if(!quiet){pulseOutput(num);if(archiveContext&&!archiveLock)archiveEditHook?.();if(!inline)alert(`✅ 第 0${num} 頁高清報告已備妥！`);}
-        } catch(error) { btn.innerText = '❌ 請重試'; if(!quiet)alert('圖片尚未準備完成，請確認網路後重新產生。'); }
+        } catch(error) { btn.innerText = '❌ 請重試'; if(!quiet)alert(error.message==='照片過多，頁面超過安全輸出尺寸'?'照片已保留，但本頁超過安全輸出尺寸，請適度減少照片再輸出。':'圖片尚未準備完成，照片保留，請確認網路後重新產生。'); }
         finally { btn.disabled = false;refreshChapterOutputs(); }
     }
     function trigDL(num) {
@@ -1466,18 +1531,20 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
       },
       async settle(){await Promise.allSettled([...pendingPhotos]);},
-      async photos(){await this.settle();const pairs=await Promise.all(photoInputs.map(async i=>[i.dataset.id,await readDB('photos',i.dataset.id)]));return Object.fromEntries(pairs.filter(([,v])=>v));},
+      async photos(){await this.settle();const photos=await readAllPhotos();validatePhotoKeys(Object.keys(photos));return photos;},
       async setContext(context){const draft={...captureDraft(),archiveContext:context};await writeDB('state',s=>s.put(draft,'draft'));archiveContext=context;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}syncText(false);},
       async replace(draft,photos={},reports={}){
         if(!archiveLock||!ready)throw Error('工作區尚未鎖定');
         await this.settle();
+        validatePhotoKeys(Object.keys(photos));
         const tx=db.transaction(['photos','state'],'readwrite'),ps=tx.objectStore('photos'),st=tx.objectStore('state');
-        ps.clear();for(const input of photoInputs){const data=photos[input.dataset.id];if(data)ps.put(data,input.dataset.id);}
+        ps.clear();for(const [id,data] of Object.entries(photos))if(data)ps.put(data,id);
         st.put(draft,'draft');
         await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=tx.onerror=()=>no(tx.error||Error('切換暫存未完成'));});
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
         photoInputs.forEach(i=>clearPhotoMirror(i));document.querySelectorAll('.photo-expandable').forEach(g=>setPhotoExpanded(g,false));
-        applyDraft(draft);for(const i of photoInputs)if(photos[i.dataset.id])updateMirror(i,photos[i.dataset.id]);
+        pruneDynamicSlots(new Set(Object.keys(photos)));
+        applyDraft(draft);for(const [id,data] of Object.entries(photos))if(data)updateMirror(ensurePhotoSlot(id),data);
         invalidate(true);for(const n of [1,2,3])if(reports[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(draft.fields?.['i-report-name']||draft.fields?.['i-h']||'未命名')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}
         refreshChapterOutputs();jumpTo('basic');
       },
@@ -1493,7 +1560,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-20',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-21',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1534,7 +1601,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.15');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.16');}
  }
  function watch(worker){
   if(!worker)return;
