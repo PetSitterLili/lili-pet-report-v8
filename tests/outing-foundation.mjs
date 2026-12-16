@@ -80,6 +80,27 @@ export async function testOuting(log=console.log){
  const queued=(await sparse.list('queue')).find(q=>q.id===photoOnly.id);
  ok('confirmed care with no reports is queued as pending render, not synced',photoOnly.syncState==='pending-render'&&queued?.state==='pending-render');
  }finally{sparse.close()}
+ // Removal test: previously synced records remain untouched in the vault.
+ const source=await store.visitIndex(),group=source.filter(v=>v.outingId===done.outingId),other=source.find(v=>v.id===legacy.id);
+ const inventoryBefore=JSON.stringify(await vault.inventory());
+ await rejected('partial group removal refused',()=>store.setRemoved(group.slice(0,1),true));
+ await store.setRemoved(group,true);
+ ok('only selected outing removed', (await store.visitIndex()).length===1&&(await store.visitIndex())[0].id===other.id);
+ const hidden=await store.visitIndex(null,null,{includeRemoved:true});
+ ok('four original archived records remain',hidden.filter(v=>v.removedAt).length===4);
+ await rejected('hidden row cannot be edited',()=>store.saveVisit({...done,revision:done.revision+1}));
+ await rejected('hidden row cannot be imported',()=>store.acceptCloud('visit',done,done.revision,{}));
+ const round=await new SyncEngine(store,vault).sync();
+ ok('sync neither restores removed rows nor uploads removal flags',round.errors.length===0&&round.pushed===0&&round.pulled===0&&JSON.stringify(await vault.inventory())===inventoryBefore&&(await store.visitIndex()).length===1);
+ await store.setRemoved(hidden.filter(v=>v.removedAt),false);
+ const again=await new SyncEngine(store,vault).sync();
+ ok('restore retains original cloud checkpoint, no extra files',again.errors.length===0&&again.pushed===0&&again.pulled===0&&JSON.stringify(await vault.inventory())===inventoryBefore&&(await store.visitIndex()).length===5);
+ // Unsynced, completed visit must not be sent after removal.
+ const unsyncedVisit=newVisit(family.id,period.id,'2026-12-20','晚');
+ const unsynced=await store.saveVisit(buildSnapshot({visit:unsyncedVisit,family,period,draft:draft(unsyncedVisit),reports,complete:true}));
+ await store.setRemoved([unsynced],true);
+ const withheld=await new SyncEngine(store,vault).sync();
+ ok('new removed visit never uploaded',withheld.errors.length===0&&withheld.pushed===0&&JSON.stringify(await vault.inventory())===inventoryBefore);
  return checks;
  }finally{store.close();restore.close()}
 }

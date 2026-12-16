@@ -20,7 +20,7 @@ export function resolveHeads(files){
  }
  return results;
 }
-function stripLocal(record){const {syncState,photos,reports,...data}=record;return data;}
+function stripLocal(record){const {syncState,photos,reports,removedAt,...data}=record;return data;}
  // Display names only: never use these to resolve or validate cloud objects.
  function safeReportNamePart(value,max=60){
   const clean=String(value??'').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]/g,' ').replace(/\s+/g,' ').trim().replace(/^[. ]+|[. ]+$/g,'');
@@ -79,7 +79,7 @@ export class SyncEngine{
   const files=entry?.conflict?entry.files:entry?.head?[entry.head]:[];
   const versions=[];
   for(const file of files){const body=await readHead(this.vault,file);versions.push({hash:file.appProperties.hash,payloadHash:body.payloadHash,remoteRevision:body.revision,record:await unpack(this.vault,body,()=>true)});}
-  let eligible=kind==='visit'&&!!local&&versions.length===1&&!entry?.conflict;
+  let eligible=kind==='visit'&&!!local&&!local.removedAt&&versions.length===1&&!entry?.conflict;
   if(eligible){const remote=versions[0].record;
    eligible=sameVisitIdentity(local,remote);
    for(const [k,parentId] of [['family',local.familyId],['period',local.periodId]]){
@@ -106,11 +106,12 @@ export class SyncEngine{
    check(shouldContinue);onProgress({phase:'inventory'});let inventory=await vault.inventory(),graph=resolveHeads(inventory);
    const indexedAssets=new Map();for(const file of inventory){const key=file.appProperties?.key;if(key){if(!indexedAssets.has(key))indexedAssets.set(key,[]);indexedAssets.get(key).push(file);}}
    for(const kind of ['family','period','visit']){
-    const local=kind==='visit'?await store.visitIndex():await store.list(tables[kind]),byId=new Map(local.map(v=>[v.id,v]));
+    const local=kind==='visit'?await store.visitIndex(null,null,{includeRemoved:true}):await store.list(tables[kind]),byId=new Map(local.map(v=>[v.id,v]));
     const ids=new Set([...byId.keys(),...[...graph.keys()].filter(k=>k.startsWith(kind+':')).map(k=>k.slice(kind.length+1))]);
     for(const id of ids){
      check(shouldContinue);const key=kind+':'+id;let row=byId.get(id);const remote=graph.get(key);let head=remote?.head;const cp=await store.cloudGet('head:'+key);
      try{
+      if(kind==='visit'&&row?.removedAt)continue;
       if(remote?.conflict)conflict('發現不同雲端版本，已保留兩份，需人工確認');
       if(!row&&!head)continue;
       if(cp&&(!head||!remote.graph.has(cp.hash)))conflict('已同步的雲端版本不存在，不會自行重建或刪除本機');
@@ -127,7 +128,7 @@ export class SyncEngine{
        const restored=await unpack(vault,body,shouldContinue);check(shouldContinue);if(!canImport(kind,id))conflict('目前正在編輯此趟，保留本機工作區');
        await store.acceptCloud(kind,restored,null,{hash:head.appProperties.hash,payloadHash:head.appProperties.payloadHash,remoteRevision:Number(head.appProperties.rev)});result.pulled++;continue;
       }
-      if(kind==='visit'){const full=await store.get('visits',id);if(!full||full.revision!==row.revision)throw new Paused('本機趟次已變更');row=full;}
+      if(kind==='visit'){const full=await store.get('visits',id);if(!full||full.removedAt||full.revision!==row.revision)throw new Paused('本機趟次已變更');row=full;}
       // Unfinished work stays safely on the device; only complete, three-page journals are uploaded.
       if(kind==='visit'&&(row.status!=='completed'||!reportReady(row.reports)))continue;
       onProgress({phase:'prepare',kind,id});const pack=await packageRecord(kind,row);
@@ -147,7 +148,7 @@ export class SyncEngine{
       onProgress({phase:'asset',kind,id,index:done,total:pack.assets.length,doneBytes,totalBytes,role:'verified'});
       for(const asset of remaining){check(shouldContinue);await vault.put(asset);done++;doneBytes+=asset.blob.size;onProgress({phase:'asset',kind,id,index:done,total:pack.assets.length,doneBytes,totalBytes,role:asset.role});}onProgress({phase:'commit',kind,id,doneBytes,totalBytes});
       check(shouldContinue);
-      const current=await store.get(tables[kind],id);if(!current||current.revision!==row.revision)throw new Paused('本機資料已更新');
+      const current=await store.get(tables[kind],id);if(!current||current.removedAt||current.revision!==row.revision)throw new Paused('本機資料已更新');
       graph=resolveHeads(await vault.inventory());const fresh=graph.get(key);
       if(fresh?.conflict||(fresh?.head?.appProperties.hash||'-')!==parent)conflict('上傳期間雲端版本已變更，未覆蓋');
       const manifest={schema:80,kind,entity:id,revision:row.revision,parent,payloadHash:pack.payloadHash,payload:pack.payload},blob=jsonBlob(manifest),hash=await sha256(blob);

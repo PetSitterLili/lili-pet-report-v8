@@ -314,9 +314,20 @@ async function openVisit(v){
  if(E.context()?.id===v.id){E.jump('basic');return;}
  if(E.context())throw Error('請先保存目前趟次，再開啟其他照護紀錄');
  await preserveBeforeSwitch();
- const latest=await store.get('visits',v.id);if(!latest||!sameVisitIdentity(latest,v))throw Error('找不到正確趟次');
+ const latest=await store.get('visits',v.id);if(!latest||latest.removedAt||!sameVisitIdentity(latest,v))throw Error('找不到正確趟次');
  const d=structuredClone(latest.draft);d.archiveContext=contextFor(latest);
  await E.replace(d,latest.photos,latest.reports);working=latest;dirty=false;selectedFamily=v.familyId;selectedPeriod=v.periodId;nameLocks();await render();setStatus(latest.status==='completed'?'已開啟歷史紀錄，可修改後重新完成':'已開啟本機草稿');
+}
+async function changeRemoved(rows,remove){
+ if(E.context())throw Error('請先保存並切換家庭，再管理誤建紀錄');
+ if(cloudActive||engine?.running)throw Error('請等待目前同步結束，再操作');
+ const first=rows[0],family=await store.get('families',first.familyId);
+ const target=(family?.name||'家庭')+'｜'+first.date+' '+first.visitLabel+(first.outingId?'｜'+rows.map(v=>v.areaName).join('、'):'');
+ const detail=remove?'移除後不計入照護進度、不再備份；原資料可在本機「已移除紀錄」恢復。已存在的 Drive 備份不會被刪除。':'恢復後重新列入照護進度與備份。';
+ if(!confirm(target+'\n共 '+rows.length+' 份日誌。\n'+detail+'\n確定'+(remove?'移除這一趟':'恢復這一趟')+'？'))return;
+ await store.setRemoved(rows,remove);await render();
+ document.getElementById(remove?'archive-removed-list':'archive-visit-list')?.setAttribute('open','');
+ notify(remove?'✓ 誤建紀錄已移除，可恢復':'✓ 照護紀錄已恢復');
 }
 async function next(){
  if(!await confirmLeave('選擇下一戶'))return;
@@ -515,9 +526,17 @@ async function render(){
  const list=el('details');list.id='archive-visit-list';list.append(el('summary','照護紀錄（'+totals.started+' 趟'+(visits.some(v=>v.outingId)?'・'+visits.length+' 份日誌':'')+'）'));
  for(const v of visits.sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))){
    const d=card(el('strong',v.date+' '+v.visitLabel+(v.areaName?'・'+v.areaName:'')),cap((careComplete(v)?'已完成':'尚未完成')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
-   const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');const actions=line();if((v.outingId||v.status!=='completed'||v.renderState!=='ready')&&(!ctx||ctx.id===v.id))actions.append(button('繼續照護',()=>openVisit(v)));actions.append(button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);}));d.append(actions,viewer);list.append(d);
+   const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');const actions=line();if(!ctx){const group=totals.groups.find(g=>g.key===(v.outingId||v.id));if(group?.records[0]?.id===v.id)actions.append(button(v.outingId?'移除整趟誤建紀錄':'移除誤建紀錄',()=>changeRemoved(group.records,true)));}if((v.outingId||v.status!=='completed'||v.renderState!=='ready')&&(!ctx||ctx.id===v.id))actions.append(button('繼續照護',()=>openVisit(v)));actions.append(button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);}));d.append(actions,viewer);list.append(d);
  }
- content.append(list,details);await refreshPending();
+ content.append(list,details);
+ if(!ctx){
+  const removed=(await store.visitIndex(f.id,p.id,{includeRemoved:true})).filter(v=>v.removedAt);
+  if(removed.length){const bin=el('details');bin.id='archive-removed-list';const groups=outingProgress(removed).groups;bin.append(el('summary','已移除紀錄（'+groups.length+' 趟・可恢復）'),cap('僅在本機移除，不會刪除已存在的 Drive 備份。'));
+   for(const g of groups){const v=g.records[0];bin.append(card(el('strong',v.date+' '+v.visitLabel),cap(g.records.length+' 份日誌'+(v.outingId?'｜'+g.records.map(r=>r.areaName).join('、'):'')),button('恢復這一趟',()=>changeRemoved(g.records,false))));}
+   content.append(bin);
+  }
+ }
+ await refreshPending();
 }
 async function init(){
  for(let i=0;i<100&&!E.ready();i++)await new Promise(r=>setTimeout(r,100));if(!E.ready())throw Error('原日誌暫存未能開啟');

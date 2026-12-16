@@ -28,6 +28,7 @@ export class ArchiveStore{
  saveVisit(snapshot){
   return this.tx(['families','periods','visits','queue'],'readwrite',async s=>{
    const [family,period,old,queued]=await Promise.all([req(s.families.get(snapshot.familyId)),req(s.periods.get(snapshot.periodId)),req(s.visits.get(snapshot.id)),req(s.queue.get(snapshot.id))]);
+   if(old?.removedAt||snapshot.removedAt)throw Error('誤建紀錄已移除，請先恢復');
    if(!family||!period)throw Error('找不到對應家庭或週期');verifyParents(snapshot,family,period);assertRevision(old,snapshot);if(snapshot.outingId&&!old)throw Error('請完整建立多區域到府，不單獨新增區域日誌');if(snapshot.outingId&&(!snapshot.draft?.archiveContext||!sameVisitIdentity(snapshot,snapshot.draft.archiveContext)))throw Error('區域草稿與歸檔識別不一致');
    if(old?.status==='completed'&&snapshot.status!=='completed')throw Error('不能將已歸檔紀錄降回草稿');
    const state=snapshot.status==='completed'&&!reportReady(snapshot.reports)?'pending-render':'waiting';
@@ -53,20 +54,42 @@ export class ArchiveStore{
   });
  }
  // Keep large image payloads out of history lists; fetch a complete visit only when opened or changed.
- async visitIndex(familyId=null,periodId=null){
+ async visitIndex(familyId=null,periodId=null,{includeRemoved=false}={}){
   return this.tx(['visits'],'readonly',s=>new Promise((resolve,reject)=>{
    const rows=[],r=s.visits.openCursor();r.onerror=()=>reject(r.error);
    r.onsuccess=()=>{const cursor=r.result;if(!cursor){resolve(rows);return;}
-    const v=cursor.value;if((!familyId||v.familyId===familyId)&&(!periodId||v.periodId===periodId)){const {photos,reports,...index}=v;rows.push(index);}cursor.continue();
+    const v=cursor.value;if((includeRemoved||!v.removedAt)&&(!familyId||v.familyId===familyId)&&(!periodId||v.periodId===periodId)){const {photos,reports,...index}=v;rows.push(index);}cursor.continue();
    };
   }));
  }
  async visitsFor(familyId,periodId){return this.visitIndex(familyId,periodId);}
- async queued(){return (await this.list('queue')).filter(q=>q.state!=='synced');}
+ async queued(){return (await this.list('queue')).filter(q=>q.state!=='synced'&&!q.removedAt);}
+ // Local reversible removal. No revision bump, no deletion of original data or cloud files.
+ async setRemoved(targets,remove){
+  if(!Array.isArray(targets)||!targets.length||new Set(targets.map(v=>v.id)).size!==targets.length)throw Error('未指定明確紀錄');
+  return this.tx(['visits','queue'],'readwrite',async s=>{
+   const first=targets[0],ids=new Set(targets.map(v=>v.id)),rows=[];
+   await new Promise((resolve,reject)=>{
+    const r=s.visits.openCursor();r.onerror=()=>reject(r.error);r.onsuccess=()=>{const c=r.result;if(!c){resolve();return;}
+     const v=c.value;if(ids.has(v.id)||(first.outingId&&v.outingId===first.outingId))rows.push(v);c.continue();};
+   });
+   if(rows.length!==targets.length||rows.some(v=>!ids.has(v.id)))throw Error('趟次內容已變更，請重新選擇');
+   if(first.outingId){if(rows.length!==first.outingAreas?.length||rows.some(v=>!sameOuting(first,v)))throw Error('多區域紀錄尚未完整，請先確認所有區域');}
+   else if(rows.length!==1||rows[0].outingId)throw Error('只能移除單一趟次');
+   for(const v of rows){
+    const expected=targets.find(t=>t.id===v.id);
+    if(!sameVisitIdentity(v,expected)||v.revision!==expected.revision||!!v.removedAt!==!remove)throw Error('紀錄版本或移除狀態已變更，請重新確認');
+    const q=await req(s.queue.get(v.id));if(!q||q.revision!==v.revision||q.state==='syncing')throw Error('同步狀態尚未確認，請稍後再試');
+    if(remove){const removedAt=new Date().toISOString();await req(s.visits.put({...v,removedAt}));await req(s.queue.put({...q,removedAt}));}
+    else{const {removedAt,...restored}=v,{removedAt:flag,...restoredQueue}=q;await req(s.visits.put(restored));await req(s.queue.put(restoredQueue));}
+   }
+   return rows.length;
+  });
+ }
  markSync(id,revision,state,remote=null){
   if(!['waiting','syncing','synced','failed','conflict','pending-render'].includes(state))throw Error('無效同步狀態');
   return this.tx(['visits','queue'],'readwrite',async s=>{
-   const [v,q]=await Promise.all([req(s.visits.get(id)),req(s.queue.get(id))]);if(!v||!q||v.revision!==revision||q.revision!==revision)return false;
+   const [v,q]=await Promise.all([req(s.visits.get(id)),req(s.queue.get(id))]);if(!v||!q||v.removedAt||q.removedAt||v.revision!==revision||q.revision!==revision)return false;
    if(state==='synced'&&v.status==='completed'&&!reportReady(v.reports))throw Error('高清報告尚未完整，不能標記同步完成');
    if(remote&&(remote.familyId!==v.familyId||remote.periodId!==v.periodId||remote.visitId!==v.id||remote.revision!==revision))throw Error('雲端回傳歸檔識別碼不一致');
    if(state==='synced'&&!remote)throw Error('尚無經驗證的雲端回傳識別碼');
@@ -79,7 +102,7 @@ export class ArchiveStore{
   const table={family:'families',period:'periods',visit:'visits'}[kind];if(!table)throw Error('無效雲端資料類型');
   const prefix={family:'f',period:'c',visit:'v'}[kind];assertId(record.id,prefix);
   return this.tx(['families','periods','visits','queue','cloud'],'readwrite',async s=>{
-   const old=await req(s[table].get(record.id));if((old?.revision??null)!==expectedRevision)throw Error('本機已有新版本，保留原紀錄');
+   const old=await req(s[table].get(record.id));if(kind==='visit'&&(old?.removedAt||record.removedAt))throw Error('誤建紀錄已移除，請先恢復');if((old?.revision??null)!==expectedRevision)throw Error('本機已有新版本，保留原紀錄');
    if(kind==='family'){if(!record.name||!Array.isArray(record.pets))throw Error('家庭資料格式錯誤');if(record.areas!==undefined)validateAreas(record.areas);}
    if(kind==='period'){const f=await req(s.families.get(record.familyId));if(!f||old&&old.familyId!==record.familyId)throw Error('週期家庭不符');validatePeriod(record);const visits=await req(s.visits.getAll());if(visits.some(v=>v.periodId===record.id&&!periodAllowsDate(record,v.date)))throw Error('本機趟次超出雲端週期');}
    if(kind==='visit'){
@@ -99,7 +122,7 @@ export class ArchiveStore{
   if(other.status==='completed'&&picked.status!=='completed')throw Error('不能將已完成照護降回草稿，請保留已完成版本');
   return this.tx(['families','periods','visits','queue','cloud','conflicts'],'readwrite',async s=>{
    const [current,f,p]=await Promise.all([req(s.visits.get(local.id)),req(s.families.get(local.familyId)),req(s.periods.get(local.periodId))]);
-   if(!current||current.revision!==local.revision||current.updatedAt!==local.updatedAt||!sameVisitIdentity(current,local))throw Error('本機版本已變更，請重新比較');
+   if(!current||current.removedAt||current.revision!==local.revision||current.updatedAt!==local.updatedAt||!sameVisitIdentity(current,local))throw Error('本機版本已變更，請重新比較');
    if(!f||!p)throw Error('家庭或週期不存在');verifyParents(current,f,p);verifyParents(remote,f,p);
    const backup={id:'backup-'+crypto.randomUUID(),visitId:local.id,familyId:local.familyId,periodId:local.periodId,date:local.date,visitLabel:local.visitLabel,createdAt:new Date().toISOString(),choice,local:current,remote,head};
    await req(s.conflicts.put(backup));
