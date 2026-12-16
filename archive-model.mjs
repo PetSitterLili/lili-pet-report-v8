@@ -81,8 +81,10 @@ export function outingProgress(visits){
   if(group.records.some(r=>r.id===v.id))throw Error('重複日誌識別碼');
   verifyOutingPeers(v,group.records);group.records.push(v);
  }
- const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(v=>v.status==='completed'&&(!v.outingId||v.renderState==='ready')).length}));
- return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(v=>v.status==='completed'&&v.renderState==='ready').length,groups:rows};
+ // Completion is an explicit caregiver decision, never inferred from field coverage or image output.
+ // Image readiness remains a separate signal; unfinished output must not undo care confirmation.
+ const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(v=>v.status==='completed').length,outputReady:g.records.filter(v=>v.renderState==='ready').length}));
+ return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(v=>v.status==='completed').length,outputReadyJournals:visits.filter(v=>v.renderState==='ready').length,pendingOutputJournals:visits.filter(v=>v.status==='completed'&&v.renderState!=='ready').length,groups:rows};
 }
 export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){

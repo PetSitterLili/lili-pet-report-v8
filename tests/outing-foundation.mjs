@@ -60,6 +60,25 @@ export async function testOuting(log=console.log){
  await rejected('partial cloud outing cannot be duplicated by batch creation',()=>partial.saveOuting(snapshots));
  ok('partial cloud zone remains intact',(await partial.list('visits')).length===1&&sameVisitIdentity(await partial.get('visits',zone.id),zone));
  }finally{partial.close()}
+ // Manual completion of sparse care is independent of report generation.
+ const sparse=await openArchive('LiliOutingSparse-'+crypto.randomUUID());try{
+ await sparse.saveFamily({...family,areas});await sparse.savePeriod(period);
+ const slots=await sparse.saveOuting(newOuting(family.id,period.id,'2026-12-16','早',areas).map(snap));
+ const outputOnly=await sparse.saveVisit(buildSnapshot({visit:slots[0],family,period,draft:draft(slots[0]),reports,complete:false}));
+ let progress=outingProgress(await sparse.visitIndex());
+ ok('all three rendered pages do not imply manual care completion',progress.completedJournals===0&&progress.outputReadyJournals===1&&progress.completed===0);
+ const photoOnly=await sparse.saveVisit(buildSnapshot({visit:slots[1],family,period,draft:draft(slots[1]),photos:{p1:photo},complete:true}));
+ progress=outingProgress(await sparse.visitIndex());
+ ok('photo-only area can be confirmed without all fields or rendered reports',photoOnly.status==='completed'&&photoOnly.renderState==='pending-render'&&progress.completedJournals===1&&progress.pendingOutputJournals===1);
+ ok('manual confirmation does not mark neighboring zones complete',progress.groups[0].completed===1&&progress.completed===0);
+ await sparse.saveVisit(buildSnapshot({visit:outputOnly,family,period,draft:draft(outputOnly),reports,complete:true}));
+ for(const v of slots.slice(2))await sparse.saveVisit(buildSnapshot({visit:v,family,period,draft:draft(v),complete:true}));
+ progress=outingProgress(await sparse.visitIndex());
+ ok('four manually confirmed zones count as one outing even with pending outputs',progress.completed===1&&progress.completedJournals===4&&progress.outputReadyJournals===1&&progress.pendingOutputJournals===3);
+ ok('unfilled fields are not fabricated by confirmation',Object.keys((await sparse.get('visits',photoOnly.id)).draft.fields).length===2);
+ const queued=(await sparse.list('queue')).find(q=>q.id===photoOnly.id);
+ ok('confirmed care with no reports is queued as pending render, not synced',photoOnly.syncState==='pending-render'&&queued?.state==='pending-render');
+ }finally{sparse.close()}
  return checks;
  }finally{store.close();restore.close()}
 }
