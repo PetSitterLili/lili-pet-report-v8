@@ -113,6 +113,53 @@ export function attachPetIds(draft,family,previousDraft=null){
  const h=result.health;if(h){for(const k of ['observations','medical','body'])for(const item of h[k]||[]){const previous=(prior[k]||[]).filter(o=>o.key===item.key&&o.label===item.label);const refs=previous.flatMap(o=>o.petRefs||[]);item.petRefs=map(item.pets,[...new Map(refs.map(r=>[r.name+'|'+r.petId,r])).values()]);}h.otherPetRefs=map(h.otherPets,prior.otherPetRefs);h.vomitPetRefs=map(h.vomitPets,prior.vomitPetRefs);h.notePetRefs=map(h.notePets,prior.notePetRefs);}
  return result;
 }
+// Family-local, read-only projection: never infer a historical pet ID from a current name.
+export function healthHistory(family,visits,{periodId=null}={}){
+ const pets=(family.pets||[]).map(p=>({petId:p.id,name:p.name,active:p.active,rows:[]}));
+ const byId=new Map(pets.map(p=>[p.petId,p])),shared=[],unknown=[];
+ const scope=visits.filter(v=>v.familyId===family.id&&(!periodId||v.periodId===periodId)&&!v.removedAt&&careComplete(v))
+  .sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))||a.id.localeCompare(b.id));
+ let recordedJournals=0;
+ for(const v of scope){
+  const h=v.draft?.health||{},items=[];
+  const add=(kind,key,label,value,note,refs,names,extra={})=>items.push({kind,key,label,value:String(value??''),note:String(note??''),refs:Array.isArray(refs)?refs:[],names:Array.isArray(names)?names:[],...extra});
+  const obs=Array.isArray(h.observations)?h.observations:[];
+  for(const o of obs)if(o.choice||o.phrase)add('observation',o.key,o.label||o.key,o.choice,o.phrase,o.petRefs,o.pets,{follow:!!o.follow,groupKey:o.groupKey||o.key,unassignedGroup:obs.filter(x=>x.key===o.key).length>1});
+  for(const o of h.medical||[])if(o.label)add('medical',o.key,'醫囑執行',o.label,'',o.petRefs,o.pets);
+  for(const o of h.body||[])if(o.label||o.note)add('body',o.key,'身體觀察',o.label,o.note,o.petRefs,o.pets);
+  if(clean(h.other))add('medical','other','其他醫囑',h.other,'',h.otherPetRefs,h.otherPets);
+  if(clean(h.vomit)||clean(h.vomitNote))add('vomit','vomit','嘔吐觀察',h.vomit,h.vomitNote,h.vomitPetRefs,h.vomitPets);
+  if(clean(v.draft?.fields?.['i-m']))add('note','note','補充說明',v.draft.fields['i-m'],'',h.notePetRefs,h.notePets);
+  if(h.manualFollow)add('follow','manual','持續留意','手動標記','','',[]);
+  for(const [key,label] of [['energy','原精神活力'],['appetite','原食慾狀態'],['mood','原心情與互動']]){
+   const original=v.draft?.legacyHealth?.[key];if(original!==undefined&&original!==null&&original!=='')add('legacy',key,label,original,'',[],[],{unassignedGroup:true});
+  }
+  if(items.length)recordedJournals++;
+  const meta={visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',areaId:v.areaId||null,areaName:v.areaName||'',createdAt:v.createdAt||'',renderState:v.renderState||'',syncState:v.syncState||''};
+  const rows=new Map(),common=[],unresolved=[];
+  for(const item of items){
+   const {refs,names,unassignedGroup,...data}=item;
+   const assigned=new Set(),unresolvedNames=new Set(),recordedNames=new Set();
+   for(const r of refs){
+    if(!r||typeof r!=='object'){if(typeof r==='string')unresolvedNames.add(r);continue;}
+    if(r.name)recordedNames.add(r.name);
+    if(r.petId&&byId.has(r.petId)){
+     if(!assigned.has(r.petId)){if(!rows.has(r.petId))rows.set(r.petId,[]);rows.get(r.petId).push({...data,recordedName:String(r.name||'')});assigned.add(r.petId);}
+    }else unresolvedNames.add(String(r.name||'未辨識毛寶'));
+   }
+   for(const name of names)if(typeof name==='string'&&!recordedNames.has(name))unresolvedNames.add(name);
+   if(unresolvedNames.size)unresolved.push({...data,names:[...unresolvedNames],reason:'未有可確認的穩定識別碼'});
+   if(!assigned.size&&!unresolvedNames.size){
+    if(unassignedGroup||refs.length||names.length)unresolved.push({...data,names:[],reason:'未指定或無法確認個別毛寶'});
+    else common.push(data);
+   }
+  }
+  for(const [id,records] of rows)byId.get(id).rows.push({...meta,items:records});
+  if(common.length)shared.push({...meta,items:common});
+  if(unresolved.length)unknown.push({...meta,items:unresolved});
+ }
+ return {pets,shared,unknown,completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
+}
 export function stoolStats(groups=[]){
  const meaningful=groups.filter(g=>String(g.count??'')!==''||clean(g.location)||clean(g.note)||Object.values(g.tags||{}).some(Boolean)||(g.states||[]).some(s=>clean(s.note)||Object.values(s.tags||{}).some(Boolean)));
  const valid=meaningful.filter(g=>g.valid!==false&&/^\d+$/.test(String(g.count??''))&&Number.isSafeInteger(Number(g.count)));

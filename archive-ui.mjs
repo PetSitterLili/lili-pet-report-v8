@@ -1,4 +1,4 @@
-import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,summarize,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,careComplete,historyByDate} from './archive-model.mjs';
+import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,summarize,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,careComplete,historyByDate,healthHistory} from './archive-model.mjs';
 import {openArchive} from './archive-store.mjs';
 import {DriveVault,requestGoogleToken,AuthRequired} from './drive-vault.mjs';
 import {SyncEngine} from './archive-sync.mjs';
@@ -440,6 +440,63 @@ function todayHistory(f,periods,visits){
  }
  return panel;
 }
+// Read-only, lazy family-wide timeline. No changes to capture, archive or sync.
+function healthHistoryPanel(f,visits,periods){
+ const panel=el('details','','archive-card');panel.id='archive-health-history';
+ panel.append(el('summary','毛寶健康觀察歷程'));
+ const body=el('div');panel.append(body);
+ let ready=false;
+ panel.addEventListener('toggle',()=>{
+  if(!panel.open||ready)return;ready=true;
+  const model=healthHistory(f,visits),byVisit=new Map(visits.map(v=>[v.id,v])),byPeriod=new Map(periods.map(p=>[p.id,p]));
+  body.append(cap('跨照護週期，僅顯示已完成且未移除的本機日誌。未完成草稿不納入，沒有個別紀錄不代表狀態正常。'),cap('已完成 '+model.completedJournals+' 份日誌・有健康內容 '+model.recordedJournals+' 份・未記錄健康 '+model.unrecordedJournals+' 份'));
+  const dimensions=[['energy','精神活力'],['mood','心情與互動'],['appetite','食慾狀態']];
+  function rowCard(row,pet=null){
+   const v=byVisit.get(row.visitId),d=card(el('strong',row.date+'・'+historyLabel({visitLabel:row.visitLabel,createdAt:row.createdAt,key:row.outingId||row.visitId})+(row.areaName?'・'+row.areaName:'')));
+   d.dataset.healthVisit=row.visitId;
+   const p=byPeriod.get(row.periodId);
+   if(p)d.append(cap('週期：'+periodTitle(p)));
+   if(pet){
+    for(const [key,label] of dimensions){
+     const items=row.items.filter(i=>i.kind==='observation'&&i.key===key);
+     if(!items.length)d.append(cap(label+'：未記錄'));
+    }
+   }
+   for(const item of row.items){
+    const label=item.label+(item.value?'：'+item.value:''),wrap=el('div','','archive-health-item');
+    wrap.append(el('strong',label));
+    if(item.note)wrap.append(el('div',item.note));
+    if(pet&&item.recordedName&&item.recordedName!==pet.name)wrap.append(cap('原紀錄名稱：'+item.recordedName));
+    if(item.reason)wrap.append(cap((item.names?.length?item.names.join('、')+'｜':'')+item.reason));
+    if(item.follow)wrap.append(cap('原紀錄標記：持續留意'));
+    d.append(wrap);
+   }
+   if(v){
+    const viewer=el('div');viewer.dataset.historyViewer='true';
+    d.append(button('查閱原始高清圖',async()=>{
+     const latest=await store.get('visits',v.id);if(!latest||latest.removedAt||!sameVisitIdentity(latest,v))throw Error('找不到正確趟次');
+     content.querySelectorAll('[data-history-viewer],[data-current-report]').forEach(n=>n.replaceChildren());renderReports(latest,viewer);
+    }),viewer);
+   }
+   return d;
+  }
+  function section(label,rows,pet=null,kind=''){
+   const sec=el('details','','archive-card');sec.dataset.healthSection=kind;
+   if(pet)sec.dataset.healthPet=pet.petId;
+   sec.append(el('summary',label+'（'+rows.length+' 份日誌）'));
+   if(!rows.length)sec.append(cap('目前沒有可歸屬的紀錄；未記錄不等於沒有異常。'));
+   else sec.addEventListener('toggle',()=>{
+    if(!sec.open||sec.dataset.loaded)return;sec.dataset.loaded='true';
+    for(const row of rows)sec.append(rowCard(row,pet));
+   });
+   body.append(sec);
+  }
+  for(const pet of model.pets.filter(p=>p.active||p.rows.length))section(pet.name+(pet.active?'':'（歷史毛寶）'),pet.rows,pet,'pet');
+  section('整體／共用觀察（不推定個別）',model.shared,null,'shared');
+  section('歸屬待確認',model.unknown,null,'unknown');
+ });
+ return panel;
+}
 function historyRecord(v,ctx){
  const d=card(el('strong',v.areaName||'本趟日誌'),cap((careComplete(v)?'已完成':'尚未完成')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
  d.dataset.historyVisit=v.id;
@@ -548,6 +605,7 @@ async function render(){
   const familyVisits=await store.visitIndex(f.id);
   if(token!==selectionToken)return;
   const todayPanel=todayHistory(f,periods,familyVisits);if(todayPanel)content.append(todayPanel);
+  content.append(healthHistoryPanel(f,familyVisits,periods));
  }
  const pSelect=el('select');pSelect.id='archive-period';pSelect.setAttribute('aria-label','照護週期');pSelect.append(new Option('選擇照護週期',''));periods.forEach(p=>pSelect.append(new Option(periodTitle(p),p.id)));pSelect.value=selectedPeriod;
  pSelect.onchange=()=>run(async()=>{assertSetup();selectedPeriod=pSelect.value;await render();if(selectedPeriod)notify('✓ 照護週期已選定，可以建立本次照護');});
