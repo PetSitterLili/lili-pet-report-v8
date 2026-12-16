@@ -16,9 +16,29 @@ export function editFamily(family,{name=family.name,petNames,renames={}}={}){
   const active=pets.filter(p=>p.active);if(new Set(active.map(p=>p.name)).size!==active.length)throw Error('毛寶名稱重複，請先區分');
   return {...family,name,pets,revision:family.revision+1};
 }
-export function newPeriod(familyId,start,end,expectedVisits=null){assertId(familyId,'f');validDate(start);validDate(end);if(end<start)throw Error('結束日期早於開始日期');if(expectedVisits!==null&&(!Number.isSafeInteger(expectedVisits)||expectedVisits<1))throw Error('預計趟次需為正整數');return {schema:SCHEMA,id:newId('c'),familyId,start,end,expectedVisits,revision:1};}
+// Optional explicit dates are additive: legacy range-only periods remain byte-compatible.
+export function validatePeriod(period){
+ const {start,end,expectedVisits,serviceDates}=period;validDate(start);validDate(end);
+ if(end<start)throw Error('結束日期早於開始日期');
+ if(expectedVisits!=null&&(!Number.isSafeInteger(expectedVisits)||expectedVisits<1))throw Error('預計趟次需為正整數');
+ if(serviceDates!==undefined){
+  if(!Array.isArray(serviceDates)||!serviceDates.length)throw Error('請至少選擇一個照護日期');
+  for(const date of serviceDates)validDate(date);
+  if(serviceDates.some((date,i)=>i>0&&date<=serviceDates[i-1])||serviceDates[0]!==start||serviceDates.at(-1)!==end)throw Error('指定日期與週期範圍不一致');
+ }
+ return period;
+}
+export function periodAllowsDate(period,date){return date>=period.start&&date<=period.end&&(!Array.isArray(period.serviceDates)||period.serviceDates.includes(date));}
+export function newPeriod(familyId,start,end,expectedVisits=null,serviceDates=undefined){
+ assertId(familyId,'f');
+ if(serviceDates!==undefined){
+  if(!Array.isArray(serviceDates)||!serviceDates.length)throw Error('請至少選擇一個照護日期');
+  serviceDates=[...new Set(serviceDates.map(validDate))].sort();start=serviceDates[0];end=serviceDates.at(-1);
+ }
+ return validatePeriod({schema:SCHEMA,id:newId('c'),familyId,start,end,expectedVisits,revision:1,...(serviceDates!==undefined?{serviceDates}:{})});
+}
 export function newVisit(familyId,periodId,date,visitLabel=''){assertId(familyId,'f');assertId(periodId,'c');validDate(date);return {schema:SCHEMA,id:newId('v'),familyId,periodId,date,visitLabel:clean(visitLabel),revision:0,status:'draft',createdAt:new Date().toISOString()};}
-export function verifyParents(visit,family,period){assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(visit.date<period.start||visit.date>period.end)throw Error('照護日期不在指定週期，請先調整週期');}
+export function verifyParents(visit,family,period){assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){
  const result=structuredClone(draft),roster=family.pets,prior=previousDraft?.health||{};
  const map=(names,refs=[])=>Array.isArray(names)?names.map(name=>{const retained=refs.filter(r=>r.name===name&&r.petId&&roster.some(p=>p.id===r.petId));if(retained.length===1)return {name,petId:retained[0].petId};const active=roster.filter(p=>p.active&&p.name===name);const matches=active.length?active:roster.filter(p=>p.name===name);return {name,petId:matches.length===1?matches[0].id:null};}):[];
