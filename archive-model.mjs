@@ -166,6 +166,41 @@ export function stoolStats(groups=[]){
  const count=valid.length?valid.reduce((n,g)=>n+Number(g.count),0):null;
  return {count,complete:meaningful.length>0&&meaningful.length===valid.length,observed:count!==null&&count>0,zero:count===0&&meaningful.length===valid.length};
 }
+// Read-only family-wide excretion history. An area is identified by its stable ID.
+export function excretionHistory(family,visits,{periodId=null}={}){
+ const areas=new Map(),roster=new Map((family.areas||[]).map(a=>[a.id,a.name]));
+ const scope=visits.filter(v=>v.familyId===family.id&&(!periodId||v.periodId===periodId)&&!v.removedAt&&careComplete(v))
+  .sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))||a.id.localeCompare(b.id));
+ const exact=(raw,valid=true)=>valid!==false&&/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))?Number(raw):null;
+ const measure=(raw,count)=>({raw,count,kind:count!==null?'exact':raw?'text':'unrecorded'});
+ const totals=groups=>{
+  const known=groups.filter(g=>g.quantity.count!==null),sum=known.reduce((n,g)=>n+g.quantity.count,0);
+  const count=known.length&&Number.isSafeInteger(sum)?sum:null;
+  return {count,complete:groups.length>0&&known.length===groups.length&&count!==null,recorded:groups.length>0};
+ };
+ let recordedJournals=0;
+ for(const v of scope){
+  const draft=v.draft||{},fields=draft.fields||{},choices=Array.isArray(draft.choices)?draft.choices:[];
+  const rawGroups=Array.isArray(draft.stoolGroups)&&draft.stoolGroups.length?draft.stoolGroups:(fields['poop-count']!==undefined?[{count:fields['poop-count']}]:[]);
+  const stool=rawGroups.map((g,i)=>{
+   const raw=String(g.count??'').trim(),states=(Array.isArray(g.states)&&g.states.length?g.states:[{tags:g.tags||{},note:''}]).map((st,j)=>({number:j+1,tags:{...(st.tags||{})},note:String(st.note??'')})).filter(st=>Object.values(st.tags).some(Boolean)||clean(st.note));
+   return {number:i+1,quantity:measure(raw,exact(raw,g.valid)),legacyLocation:String(g.location??''),note:String(g.note??''),states};
+  }).filter(g=>g.quantity.raw||clean(g.legacyLocation)||clean(g.note)||g.states.length);
+  const urine=[1,2].map(i=>{
+   const raw=String(fields['urine-count-'+i]??'').trim();
+   const sizes=[...new Set(choices.filter(c=>Array.isArray(c)&&c[0]==='urine-size-'+i&&typeof c[1]==='string'&&c[1]).map(c=>c[1]))];
+   return {number:i,quantity:measure(raw,exact(raw)),sizes};
+  }).filter(g=>g.quantity.raw||g.sizes.length);
+  const note=String(fields['i-p']??''),legacy=String(draft.legacyHealth?.toilet??'');
+  const hasData=!!(stool.length||urine.length||clean(note)||clean(legacy));
+  if(hasData)recordedJournals++;
+  const key=v.areaId||'single-area';
+  if(!areas.has(key))areas.set(key,{key,areaId:v.areaId||null,name:v.areaId?(roster.get(v.areaId)||v.areaName||'原區域'):'一般單區',rows:[]});
+  areas.get(key).rows.push({visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',createdAt:v.createdAt||'',areaName:v.areaName||'',stool,urine,stoolTotal:totals(stool),urineTotal:totals(urine),note,legacy,hasData});
+ }
+ const rank=new Map((family.areas||[]).map((a,i)=>[a.id,i]));
+ return {areas:[...areas.values()].sort((a,b)=>(rank.get(a.key)??Number.MAX_SAFE_INTEGER)-(rank.get(b.key)??Number.MAX_SAFE_INTEGER)||a.name.localeCompare(b.name,'zh-Hant')||a.key.localeCompare(b.key)),completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
+}
 export function summarize(period,visits){
  const rows=visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id&&careComplete(v)).sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)).map(v=>{
    const draft=v.draft||{},stool=stoolStats(draft.stoolGroups||[]),health=draft.health||{},flags=[...new Set((draft.followReasons||[]).filter(Boolean))];

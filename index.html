@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.22｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.23｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -335,7 +335,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.22</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.23</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -643,8 +643,9 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const head=make('div','v75-inline'),label=make('label','count-label','便便總數 '),count=make('input');
         count.type='text';count.placeholder='數量或描述';count.className='poop-n';count.value=String(data.count??'');count.addEventListener('input',()=>syncText());
         label.append(count);head.append(make('strong','poop-number'),label);
-        const del=controlButton('移除',()=>{if(box.querySelector('.poop-n').value||box.querySelector('.poop-location').value||[...box.querySelectorAll('textarea')].some(t=>t.value)||box.querySelector('input:checked')){if(!confirm('移除這組便便紀錄？'))return;}box.remove();if(!root.children.length)addPoopGroup({},false);numberPoopGroups();syncText();});del.classList.add('poop-delete');head.append(del);box.append(head);
-        const loc=make('input','poop-location');loc.type='text';loc.placeholder='砂盆位置（選填）';loc.value=data.location||'';loc.addEventListener('input',()=>syncText());box.append(loc);
+        const del=controlButton('移除',()=>{if(box.querySelector('.poop-n').value||box.dataset.legacyLocation||[...box.querySelectorAll('textarea')].some(t=>t.value)||box.querySelector('input:checked')){if(!confirm('移除這組便便紀錄？'))return;}box.remove();if(!root.children.length)addPoopGroup({},false);numberPoopGroups();syncText();});del.classList.add('poop-delete');head.append(del);box.append(head);
+        // No new location input. Carry existing archived values forward without silently erasing them.
+        box.dataset.legacyLocation=String(data.location??'');
         const host=make('div','stool-states');
         const states=Array.isArray(data.states)&&data.states.length?data.states:[{tags:data.tags||{},note:''}];
         states.forEach(v=>addStoolState(host,v));box.append(host);
@@ -658,7 +659,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const count=g.querySelector('.poop-n').value.trim(),states=[...g.querySelectorAll('.stool-state')].map(s=>({tags:stoolTags(s),note:s.querySelector('.stool-state-note').value.trim()}));
         const first=states[0]||{tags:{},note:''};
         // Keep old one-state schema when possible, for unchanged historical drafts.
-        return {count,valid:exactQuantity(count)!==null,location:g.querySelector('.poop-location').value.trim(),note:g.querySelector('.poop-note').value.trim(),tags:first.tags,...(states.length>1||first.note?{states}: {})};
+        return {count,valid:exactQuantity(count)!==null,location:g.dataset.legacyLocation||'',note:g.querySelector('.poop-note').value.trim(),tags:first.tags,...(states.length>1||first.note?{states}: {})};
     });}
     function groupStates(g){return Array.isArray(g.states)&&g.states.length?g.states:[{tags:g.tags||{},note:''}];}
     function stoolSentence(groups=collectPoop()){
@@ -1601,7 +1602,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-27',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-28',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1642,7 +1643,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.22');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.23');}
  }
  function watch(worker){
   if(!worker)return;
