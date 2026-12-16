@@ -104,7 +104,18 @@ export function historyByDate(visits,{familyId,periodId,today=localDate()}={}){
   if(dates.at(-1)?.date!==g.date)dates.push({date:g.date,outings:[]});
   dates.at(-1).outings.push(g);
  }
- return {dates,todayIncomplete:groups.filter(g=>g.date===today&&g.completed<g.expected)};
+ const incomplete=groups.filter(g=>g.completed<g.expected);
+ return {dates,incomplete,todayIncomplete:incomplete.filter(g=>g.date===today)};
+}
+// Human-readable duplicate numbers are only presentation, never archive identity.
+export function historyOrdinals(visits){
+ const {dates}=historyByDate(visits),out=new Map();
+ for(const day of dates){
+  const labels=new Map();
+  for(const g of day.outings){const key=JSON.stringify([g.familyId,g.visitLabel]);if(!labels.has(key))labels.set(key,[]);labels.get(key).push(g);}
+  for(const rows of labels.values())if(rows.length>1)[...rows].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.key.localeCompare(b.key)).forEach((g,i)=>out.set(g.key,i+1));
+ }
+ return out;
 }
 export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){
