@@ -97,7 +97,7 @@ export function attachPetIds(draft,family,previousDraft=null){
  return result;
 }
 export function stoolStats(groups=[]){
- const meaningful=groups.filter(g=>String(g.count??'')!==''||clean(g.location)||clean(g.note)||Object.values(g.tags||{}).some(Boolean));
+ const meaningful=groups.filter(g=>String(g.count??'')!==''||clean(g.location)||clean(g.note)||Object.values(g.tags||{}).some(Boolean)||(g.states||[]).some(s=>clean(s.note)||Object.values(s.tags||{}).some(Boolean)));
  const valid=meaningful.filter(g=>g.valid!==false&&/^\d+$/.test(String(g.count??''))&&Number.isSafeInteger(Number(g.count)));
  const count=valid.length?valid.reduce((n,g)=>n+Number(g.count),0):null;
  return {count,complete:meaningful.length>0&&meaningful.length===valid.length,observed:count!==null&&count>0,zero:count===0&&meaningful.length===valid.length};

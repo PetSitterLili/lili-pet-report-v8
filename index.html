@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.19｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.20｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -320,6 +320,10 @@
         .area-segment[data-state="editing"]{background:#D8C7B0}.area-segment[data-state="rendered"]{background:#A8AEC8}
         .area-note{font-size:11px;color:#68718B;margin:5px 3px 0}
         #area-manual-complete{display:block;width:100%;padding:10px;border:1px solid #A8AEC8;background:#E5E6EF;color:#505874;border-radius:10px;margin-top:10px;font:inherit}
+        .poop-group .count-label,.urine-row .count-label{flex-wrap:wrap;min-width:0}
+        .poop-group input.poop-n,.urine-row input[id^="urine-count-"]{width:100%;min-width:0;max-width:none;flex:1;text-align:left}
+        .stool-state{margin:8px 0;padding:9px;border:1px solid #DDD3C4;border-radius:10px;background:#FAF7F1}
+        .stool-state .stool-state-title{font-size:12px;color:#75634C}
     </style>
 </head>
 <body data-workspace-mode="setup">
@@ -328,7 +332,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.19</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.20</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -403,7 +407,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 <div class="photo-box-edit"><span>📷9</span><img src=""><input type="file" data-id="p49" aria-label="選擇照片 9" onchange="pv(this, 'stg-p13')"></div>
                 <div class="photo-box-edit"><span>📷10</span><img src=""><input type="file" data-id="p50" aria-label="選擇照片 10" onchange="pv(this, 'stg-p13')"></div>
             </div>
-            <div id="poop-groups"></div><button type="button" class="v75-add" id="add-poop">＋ 新增一組便便紀錄</button><div id="poop-preview" class="v75-preview" hidden></div><div class="urine-row"><label class="count-label">尿塊 1 <input type="number" id="urine-count-1" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 1 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 1 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-1" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-1')">清除</button></div></fieldset><p id="urine-warning-1" class="field-warning" role="status" hidden></p></div><div class="urine-row"><label class="count-label">尿塊 2 <input type="number" id="urine-count-2" min="0" step="1" inputmode="numeric" placeholder="塊數" aria-label="第 2 組尿塊數量" oninput="syncText()"> 塊</label><fieldset class="assessment-field"><legend>第 2 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-2" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-2')">清除</button></div></fieldset><p id="urine-warning-2" class="field-warning" role="status" hidden></p></div><div id="urine-preview" class="v75-preview" hidden></div>
+            <div id="poop-groups"></div><button type="button" class="v75-add" id="add-poop">＋ 新增一組便便紀錄</button><div id="poop-preview" class="v75-preview" hidden></div><div class="urine-row"><label class="count-label">尿塊 1 <input type="text" id="urine-count-1" placeholder="數量或描述" aria-label="第 1 組尿塊數量" oninput="syncText()"></label><fieldset class="assessment-field"><legend>第 1 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-1" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-1" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-1')">清除</button></div></fieldset><p id="urine-warning-1" class="field-warning" role="status" hidden></p></div><div class="urine-row"><label class="count-label">尿塊 2 <input type="text" id="urine-count-2" placeholder="數量或描述" aria-label="第 2 組尿塊數量" oninput="syncText()"></label><fieldset class="assessment-field"><legend>第 2 組尿塊大小</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="urine-size-2" value="大型" onchange="syncText()"><span>大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中大型" onchange="syncText()"><span>中大型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中型" onchange="syncText()"><span>中型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="中小型" onchange="syncText()"><span>中小型</span></label><label class="choice-pill"><input type="radio" name="urine-size-2" value="小型" onchange="syncText()"><span>小型</span></label><button type="button" class="choice-clear" onclick="clearChoice('urine-size-2')">清除</button></div></fieldset><p id="urine-warning-2" class="field-warning" role="status" hidden></p></div><div id="urine-preview" class="v75-preview" hidden></div>
             <textarea id="i-p" rows="2" placeholder="詳細描述..." oninput="syncText()"></textarea>
             <div id="health" class="assessment-editor workflow-anchor"><div class="editor-subtitle">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-subtitle">🩺 健康與醫囑</div>
             <div id="medical-actions"></div>
@@ -553,8 +557,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         ['保持距離','今天比較傾向保留自己的空間，我們也尊重孩子的步調。'],
         ['較為警戒','今天對周遭動靜較為警戒，以減少打擾的方式陪伴。']]]
     ];
-    const stoolAbnormal=new Set(['偏乾','稍軟','稀便','顏色偏深','顏色偏淺','色澤異常','份量偏少','份量偏多','顆粒狀','細條狀','未成形']);
-    const stoolDefs=[['moist','水分',['水分適中','偏乾','稍軟','稀便']],['color','色澤',['色澤均勻','顏色偏深','顏色偏淺','色澤異常']],['amount','份量',['份量充足','份量適中','份量偏少','份量偏多']],['shape','型態',['成形良好','顆粒狀','細條狀','未成形']]];
+    const stoolAbnormal=new Set(['略有成形','糊狀','偏乾','稍軟','軟便','稀便','顏色偏深','顏色偏淺','色澤異常','份量偏少','份量偏多','顆粒狀','細條狀','未成形']);
+    const stoolDefs=[['moist','水分',['水分適中','偏乾','稍軟','軟便','稀便']],['color','色澤',['色澤均勻','顏色偏深','顏色偏淺','色澤異常']],['amount','份量',['份量充足','份量適中','份量偏少','份量偏多']],['shape','型態',['成形良好','略有成形','段狀','顆粒狀','細條狀','不規則狀','糊狀','未成形']]];
     const medicalDefs=[['feed','已餵藥'],['apply','已擦藥'],['eye','已點眼藥'],['ear','已點耳藥'],['supplement','已餵保養品']];
     const bodyDefs=[['soft','軟便'],['diarrhea','腹瀉'],['straining','排便困難'],['appetite-change','食慾變化'],['skin','皮膚異常'],['discharge','眼鼻分泌物']];
     let assignments={}, legacyHealth={}, photoMoveBusy=false;
@@ -610,39 +614,66 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             details.append(row);box.replaceChildren(details);box.dataset.signature=signature;
         });
     }
+    function stoolTags(state){return Object.fromEntries([...state.querySelectorAll('input[data-stool-field]:checked')].map(i=>[i.dataset.stoolField,i.value]));}
+    function addStoolState(host,data={}){
+        const state=make('div','stool-state v75-card');
+        const key='stool-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
+        const header=make('div','v75-inline'),title=make('strong','stool-state-title');
+        const remove=controlButton('移除狀態',()=>{if((Object.keys(stoolTags(state)).length||note.value.trim())&&!confirm('移除這一種便便狀態？'))return;state.remove();numberStoolStates(host);syncText();},'choice-clear');
+        header.append(title,remove);state.append(header);
+        for(const [id,label,options] of stoolDefs){
+            const field=make('fieldset','assessment-field'),row=make('div','choice-row');
+            // Preserve unfamiliar historical choices rather than silently dropping them.
+            const values=[...new Set([...options,...(data.tags?.[id]?[data.tags[id]]:[])])];
+            values.forEach(v=>{const pill=choicePill(key+'-'+id,v,'radio'),input=pill.querySelector('input');input.dataset.stoolField=id;input.checked=data.tags?.[id]===v;row.append(pill);});
+            row.append(controlButton('清除',()=>{row.querySelectorAll('input').forEach(i=>i.checked=false);syncText();},'choice-clear'));
+            field.append(make('legend','',label),row);state.append(field);
+        }
+        const note=make('textarea','observation-note stool-state-note');note.rows=2;note.placeholder='自訂狀態／補充（選填）';note.value=data.note||'';note.addEventListener('input',()=>syncText());state.append(note);
+        host.append(state);numberStoolStates(host);
+    }
+    function numberStoolStates(host){
+        [...host.children].forEach((state,i)=>{state.querySelector('.stool-state-title').textContent='狀態 '+(i+1);state.querySelector('.choice-clear').hidden=i===0;});
+    }
     function addPoopGroup(data={},save=true){
         const root=document.getElementById('poop-groups'),box=make('div','v75-card poop-group');
-        const key='stool-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
-        const head=make('div','v75-inline'),label=make('label','count-label','便便 '),count=make('input');
-        count.type='number';count.min='0';count.step='1';count.inputMode='numeric';count.placeholder='份數';count.className='poop-n';count.value=typeof data.count==='string'?data.count:String(data.count??'');count.addEventListener('input',()=>syncText());
-        label.append(count,document.createTextNode(' 份'));head.append(make('strong','poop-number'),label);
-        const del=controlButton('移除',()=>{if(box.querySelector('.poop-n').value||box.querySelector('.poop-location').value||box.querySelector('.poop-note').value||box.querySelector('input:checked')){if(!confirm('移除這組便便紀錄？'))return;}box.remove();if(!root.children.length)addPoopGroup({},false);numberPoopGroups();syncText();});del.classList.add('poop-delete');head.append(del);box.append(head);
+        const head=make('div','v75-inline'),label=make('label','count-label','便便總數 '),count=make('input');
+        count.type='text';count.placeholder='數量或描述';count.className='poop-n';count.value=String(data.count??'');count.addEventListener('input',()=>syncText());
+        label.append(count);head.append(make('strong','poop-number'),label);
+        const del=controlButton('移除',()=>{if(box.querySelector('.poop-n').value||box.querySelector('.poop-location').value||[...box.querySelectorAll('textarea')].some(t=>t.value)||box.querySelector('input:checked')){if(!confirm('移除這組便便紀錄？'))return;}box.remove();if(!root.children.length)addPoopGroup({},false);numberPoopGroups();syncText();});del.classList.add('poop-delete');head.append(del);box.append(head);
         const loc=make('input','poop-location');loc.type='text';loc.placeholder='砂盆位置（選填）';loc.value=data.location||'';loc.addEventListener('input',()=>syncText());box.append(loc);
-        for(const [id,title,options] of stoolDefs){const field=make('fieldset','assessment-field'),legend=make('legend','',title),row=make('div','choice-row');
-            options.forEach(v=>{const pill=choicePill(key+'-'+id,v,'radio');const input=pill.querySelector('input');input.dataset.stoolField=id;input.checked=data.tags?.[id]===v;row.append(pill);});
-            row.append(controlButton('清除',()=>{row.querySelectorAll('input').forEach(i=>i.checked=false);syncText();},'choice-clear'));field.append(legend,row);box.append(field);}
-        const note=make('textarea','observation-note poop-note');note.rows=2;note.placeholder='補充這組便便的異常情形（例如顏色、質地、份量變化）';note.setAttribute('aria-label','這組便便的補充說明');note.value=typeof data.note==='string'?data.note:'';note.hidden=!note.value&&!Object.values(data.tags||{}).some(v=>stoolAbnormal.has(v));note.addEventListener('input',()=>syncText());box.append(note);
+        const host=make('div','stool-states');
+        const states=Array.isArray(data.states)&&data.states.length?data.states:[{tags:data.tags||{},note:''}];
+        states.forEach(v=>addStoolState(host,v));box.append(host);
+        box.append(controlButton('＋ 新增另一種便便狀態',()=>{addStoolState(host);syncText();},'v75-add'));
+        const note=make('textarea','observation-note poop-note');note.rows=2;note.placeholder='整組補充（選填）';note.value=data.note||'';note.addEventListener('input',()=>syncText());box.append(note);
         root.append(box);numberPoopGroups();if(save)syncText();
     }
     function numberPoopGroups(){const groups=[...document.querySelectorAll('.poop-group')];groups.forEach((g,i)=>{g.querySelector('.poop-number').textContent='第 '+(i+1)+' 組';g.querySelector('.poop-delete').hidden=groups.length===1;});}
-    function collectPoop(){return [...document.querySelectorAll('.poop-group')].map(g=>{const n=g.querySelector('.poop-n');return {count:n.value,valid:n.value!==''&&n.validity.valid&&/^\d+$/.test(n.value)&&Number.isSafeInteger(Number(n.value)),location:g.querySelector('.poop-location').value.trim(),note:g.querySelector('.poop-note').value.trim(),tags:Object.fromEntries([...g.querySelectorAll('input[data-stool-field]:checked')].map(i=>[i.dataset.stoolField,i.value]))};});}
+    function exactQuantity(raw){const s=String(raw??'').trim();return /^\d+$/.test(s)&&Number.isSafeInteger(Number(s))?Number(s):null;}
+    function collectPoop(){return [...document.querySelectorAll('.poop-group')].map(g=>{
+        const count=g.querySelector('.poop-n').value.trim(),states=[...g.querySelectorAll('.stool-state')].map(s=>({tags:stoolTags(s),note:s.querySelector('.stool-state-note').value.trim()}));
+        const first=states[0]||{tags:{},note:''};
+        // Keep old one-state schema when possible, for unchanged historical drafts.
+        return {count,valid:exactQuantity(count)!==null,location:g.querySelector('.poop-location').value.trim(),note:g.querySelector('.poop-note').value.trim(),tags:first.tags,...(states.length>1||first.note?{states}: {})};
+    });}
+    function groupStates(g){return Array.isArray(g.states)&&g.states.length?g.states:[{tags:g.tags||{},note:''}];}
     function stoolSentence(groups=collectPoop()){
-        const meaningful=groups.filter(g=>g.count!==''||g.location||g.note||Object.keys(g.tags).length);
+        const meaningful=groups.filter(g=>g.count!==''||g.location||g.note||groupStates(g).some(s=>Object.keys(s.tags||{}).length||s.note));
         if(!meaningful.length)return '';
-        const valid=meaningful.filter(g=>g.valid),positive=valid.filter(g=>Number(g.count)>0);
-        const total=positive.reduce((a,g)=>a+Number(g.count),0),incomplete=meaningful.some(g=>!g.valid);
-        const describe=g=>{const parts=Object.values(g.tags);return parts.length>1?parts.slice(0,-1).join('、')+'且'+parts[parts.length-1]:parts[0]||'';};
-        const detail=positive.filter(g=>g.location||describe(g)).map(g=>(g.location?g.location+'的':'')+g.count+' 份'+(describe(g)?describe(g):''));
-        let sentence='';
-        if(valid.length&&total>0){sentence='本次'+(incomplete?'已記錄':'共清理')+'便便 '+total+' 份';if(detail.length)sentence+='，其中'+detail.join('；另外 ');sentence+='。';}
-        else if(valid.length&&!incomplete)sentence='本次未觀察到便便。';
-        else if(valid.length)sentence='本次已記錄的便便數量為 0 份。';
-        const noCount=meaningful.filter(g=>!g.valid&&describe(g)).map(g=>(g.location?g.location+'：':'')+describe(g));
-        if(noCount.length)sentence+=(sentence?'':'便便觀察：')+(sentence?'另外觀察到':'')+noCount.join('；')+'。';
-        const zeros=valid.filter(g=>Number(g.count)===0&&g.location);
-        if(zeros.length&&total>0)sentence+=zeros.map(g=>g.location+'未觀察到便便').join('；')+'。';
-        groups.forEach((g,i)=>{if(g.note)sentence+=(g.location?g.location:'第 '+(i+1)+' 組便便')+'補充：'+g.note+'。';});
-        return sentence;
+        const known=meaningful.filter(g=>g.valid),total=known.reduce((n,g)=>n+Number(g.count),0),allKnown=known.length===meaningful.length;
+        const lines=[];
+        if(known.length)lines.push(allKnown&&total===0?'本次未觀察到便便。':'本次'+(allKnown?'共清理':'可計數的')+'便便 '+total+' 份。');
+        for(const [i,g] of meaningful.entries()){
+            const details=groupStates(g).map(s=>[...Object.values(s.tags||{}),s.note].filter(Boolean).join('、')).filter(Boolean);
+            const label=g.location||'第 '+(i+1)+' 組便便';
+            if(!g.valid||details.length||g.location||g.note){
+                const qty=g.valid?g.count+' 份':g.count||'數量未記錄';
+                // Never allocate counts to differing states unless the user explicitly writes them.
+                lines.push(label+'：'+qty+(details.length?'；'+(details.length>1?'觀察到不同狀態：':'')+details.join('；另有 '):'')+(g.note?'；補充：'+g.note:'')+'。');
+            }
+        }
+        return lines.join('');
     }
     function addObservationGroup(key,groupKey=key){
         const [_,label,options]=observationDefs.find(d=>d[0]===key);
@@ -707,8 +738,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const reasons=health.observations.filter(o=>o.follow).map(o=>(o.pets.length?o.pets.join('、')+'：':'')+o.choice);
         health.body.forEach(o=>reasons.push((o.pets.length?o.pets.join('、')+'：':'')+o.label));
         if(health.vomit==='有')reasons.push((health.vomitPets.length?health.vomitPets.join('、')+'：':'')+'嘔吐');
-        const stoolMap={'偏乾':'便便偏乾','稍軟':'軟便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
-        groups.forEach(g=>{if(g.valid&&Number(g.count)===0)return;Object.values(g.tags).forEach(tag=>{if(stoolMap[tag])reasons.push(stoolMap[tag]);});});
+        const stoolMap={'偏乾':'便便偏乾','稍軟':'軟便','軟便':'軟便','糊狀':'糊狀便便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
+        groups.forEach(g=>{if(g.valid&&Number(g.count)===0)return;groupStates(g).forEach(s=>Object.values(s.tags||{}).forEach(tag=>{if(stoolMap[tag])reasons.push(stoolMap[tag]);}));});
         if(health.manualFollow)reasons.push('手動標記持續留意');return [...new Set(reasons)];
     }
     let lastVomitChoice='';
@@ -1274,27 +1305,22 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const target = document.getElementById(id); target.replaceChildren(); target.hidden = lines.length === 0;
         lines.forEach(text => { const line = document.createElement('div'); line.innerText = text; target.appendChild(line); });
     }
-    function validCount(id) {
-        const input = document.getElementById(id), value = input.value;
-        return /^\d+$/.test(value) && input.validity.valid && Number.isSafeInteger(Number(value)) ? String(Number(value)) : null;
-    }
     function urineSentence(){
         const groups=[];
         for(let i=1;i<=2;i++){
-            const raw=document.getElementById('urine-count-'+i).value,count=validCount('urine-count-'+i),size=chosen('urine-size-'+i);
+            const raw=document.getElementById('urine-count-'+i).value.trim(),count=exactQuantity(raw),size=chosen('urine-size-'+i);
             const warning=document.getElementById('urine-warning-'+i);
-            warning.hidden=!(size||raw)||count!==null;
-            warning.textContent=warning.hidden?'':'請補上有效尿塊數量（0 或以上的整數）。';
-            if(raw!==''||size)groups.push({count:count===null?null:Number(count),size});
+            warning.hidden=!!raw||!size;warning.textContent=warning.hidden?'':'數量未記錄，可直接填寫文字描述。';
+            if(raw||size)groups.push({raw,count,size});
         }
         if(!groups.length)return '';
-        const valid=groups.filter(g=>g.count!==null),total=valid.reduce((n,g)=>n+g.count,0),partial=valid.length!==groups.length;
-        if(!valid.length)return groups.some(g=>g.size)?'尿塊大小觀察：'+groups.filter(g=>g.size).map(g=>g.size).join('、')+'（數量尚未記錄）。':'';
-        let sentence=total?'本次'+(partial?'已記錄':'共清理')+'尿塊 '+total+' 塊':partial?'本次已記錄的尿塊數量為 0 塊':'本次未觀察到尿塊';
-        const sizes=new Map();valid.filter(g=>g.count>0&&g.size).forEach(g=>sizes.set(g.size,(sizes.get(g.size)||0)+g.count));
-        if(sizes.size)sentence+='，其中'+[...sizes].map(([size,n])=>n+' 塊'+size+'尿塊').join('、');
-        if(partial)sentence+='；另有一組數量尚未記錄';
-        return sentence+'。';
+        const known=groups.filter(g=>g.count!==null),total=known.reduce((n,g)=>n+g.count,0),allKnown=known.length===groups.length,lines=[];
+        if(known.length)lines.push(allKnown&&total===0?'本次未觀察到尿塊。':'本次'+(allKnown?'共清理':'可計數的')+'尿塊 '+total+' 塊。');
+        for(const g of groups){
+            if(g.count===null)lines.push('尿塊：'+(g.raw||'數量未記錄')+(g.size?'；大小：'+g.size:'')+'。');
+            else if(g.count>0&&g.size)lines.push(g.count+' 塊'+g.size+'尿塊。');
+        }
+        return lines.join('');
     }
     function renderCareOptions() {
         const target = document.getElementById('stg-f-options');
@@ -1317,7 +1343,6 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         document.getElementById('stg-f').innerText = note.trim() ? '補充說明：\n' + note : '';
         const waterRemaining=chosen('water-remaining');
         renderDetails('stg-w-options',[...(waterRemaining?['抵達時剩餘水量：'+waterRemaining]:[]),...checkedValues('water-actions').map(value=>'✅'+value)]);
-        document.querySelectorAll('.poop-group').forEach(g=>{const note=g.querySelector('.poop-note');note.hidden=!note.value.trim()&&![...g.querySelectorAll('input[data-stool-field]:checked')].some(i=>stoolAbnormal.has(i.value));});
         const toilet = [], poop = stoolSentence();
         if (poop) toilet.push(poop);
         const preview=document.getElementById('poop-preview');preview.hidden=!poop;preview.textContent=poop;
@@ -1573,7 +1598,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-24',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-25',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1614,7 +1639,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.19');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.20');}
  }
  function watch(worker){
   if(!worker)return;
