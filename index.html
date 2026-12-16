@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.24｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.25｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -335,7 +335,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.24</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.25</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -349,8 +349,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             <div id="basic" class="editor-title workflow-anchor">本次日誌設定</div>
             <div hidden aria-hidden="true"><input type="text" id="i-h" oninput="syncText()"><input type="text" id="i-pets" oninput="syncText()"><div id="pet-roster-hint"></div></div>
             <label class="field-label" for="i-report-name">本次日誌顯示名稱</label>
-            <input type="text" id="i-report-name" placeholder="預設使用毛寶名單，可自由修改" oninput="syncText()">
-            <div class="v75-hint">可填可愛暱稱；留白使用毛寶名單。不更動家庭資料。</div>
+            <input type="text" id="i-report-name" autocomplete="off" placeholder="預設使用毛寶名單，可自由修改" oninput="syncText()">
+            <div class="v75-hint" id="report-name-default">留白使用預設名稱，不更動家庭資料。</div><button type="button" class="choice-clear" id="report-name-reset" hidden onclick="resetReportName()">恢復預設名稱</button>
             <label class="field-label" for="i-s">負責保姆</label><select id="i-s" onchange="syncText()">
                 <option value="ㄌㄌ">負責保姆：ㄌㄌ</option>
                 <option value="Tiffany">負責保姆：Tiffany</option>
@@ -566,6 +566,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     const bodyDefs=[['soft','軟便'],['diarrhea','腹瀉'],['straining','排便困難'],['appetite-change','食慾變化'],['skin','皮膚異常'],['discharge','眼鼻分泌物']];
     let assignments={}, legacyHealth={}, photoMoveBusy=false;
     let db, pageBlobs = {}, ready = false, revision = 0, archiveContext=null, archiveEditHook=null, archiveLock=false;
+    let legacyReportDefault=false,reportNamePolicy='';
     const photoInputs = Array.from(document.querySelectorAll('.photo-box-edit input'));
     const photoVersions = {};
     const pendingPhotos = new Set();
@@ -1210,7 +1211,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             fields:Object.fromEntries(fields.map(id => [id,document.getElementById(id).value])),
             tags:Array.from(document.querySelectorAll('.tag-btn.active')).map(x => x.innerText),
             choices:Array.from(document.querySelectorAll('.assessment-field input:checked, input[name="garbage"]:checked')).filter(x=>x.name&&!x.dataset.stoolField).map(x => [x.name,x.value]),
-            stoolGroups:collectPoop(), health:readHealth(), petAssignments:assignments, legacyHealth, followReasons:followReasons(), schema:75, archiveContext:archiveContext?{...archiveContext}:null
+            stoolGroups:collectPoop(), health:readHealth(), petAssignments:assignments, legacyHealth, followReasons:followReasons(), schema:75, archiveContext:archiveContext?{...archiveContext}:null,...(reportNamePolicy?{reportNamePolicy}: {})
         };
     }
     function persistDraft() {
@@ -1230,7 +1231,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     }
     function applyDraft(draft) {
         fields.forEach(id=>document.getElementById(id).value=id==='i-s'?'ㄌㄌ':'');
-        assignments={};legacyHealth={};archiveContext=draft?.archiveContext||null;
+        assignments={};legacyHealth={};archiveContext=draft?.archiveContext||null;legacyReportDefault=false;reportNamePolicy=draft?.reportNamePolicy||'';
         document.querySelectorAll('.pet-select').forEach(b=>{delete b.dataset.signature;b.replaceChildren();});
         document.querySelectorAll('.assessment-field input[type="radio"],.assessment-field input[type="checkbox"],input[name="garbage"]').forEach(i=>i.checked=false);
         document.querySelectorAll('.tag-btn').forEach(b=>b.classList.remove('active'));
@@ -1273,14 +1274,24 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         document.getElementById('stg-medical-details').hidden = !hasText && !hasPhotos && !hasOptions;
         document.getElementById('stg-m').hidden = !hasText;
     }
-    function reportDisplayName(fields=null){
+    function defaultReportName(fields=null,context=archiveContext,legacy=legacyReportDefault){
         const get=id=>String(fields?fields[id]??'':document.getElementById(id).value).trim();
-        return get('i-report-name')||get('i-pets')||get('i-h')||'';
+        return (!legacy?String(context?.areaName??'').trim():'')||get('i-pets')||get('i-h')||'';
+    }
+    function reportDisplayName(fields=null){const custom=String(fields?fields['i-report-name']??'':document.getElementById('i-report-name').value).trim();return custom||defaultReportName(fields);}
+    function resetReportName(){
+        if(archiveLock||document.body.dataset.workspaceMode==='sealed')return;
+        const field=document.getElementById('i-report-name');
+        if((field.value.trim()||legacyReportDefault)&&Object.keys(pageBlobs).length&&!confirm('恢復預設名稱會讓目前待輸出的圖片需要重新產生，確定更改？'))return;
+        legacyReportDefault=false;reportNamePolicy='area-first';field.value='';syncText();
     }
     function syncText(save = true) {
         const family = document.getElementById('i-h').value;
         const pet = reportDisplayName() || ' ';
-        document.getElementById('i-report-name').placeholder='預設：'+(document.getElementById('i-pets').value.trim()||family.trim()||'毛寶名單');
+        const nameField=document.getElementById('i-report-name'),defaultName=defaultReportName();
+        nameField.placeholder=defaultName||'預設使用毛寶名單';
+        document.getElementById('report-name-default').textContent='預設：'+(defaultName||'毛寶名單')+'。可填暱稱；不更動家庭資料。';
+        document.getElementById('report-name-reset').hidden=!nameField.value.trim()&&!legacyReportDefault;
         const staff = document.getElementById('i-s').value;
         document.getElementById('workflow-family').textContent = '當前服務對象：' + (family.trim() || '尚未填寫');
         const now = new Date();
@@ -1586,13 +1597,21 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
         photoInputs.forEach(i=>clearPhotoMirror(i));document.querySelectorAll('.photo-expandable').forEach(g=>setPhotoExpanded(g,false));
         pruneDynamicSlots(new Set(Object.keys(photos)));
-        applyDraft(draft);for(const [id,data] of Object.entries(photos))if(data)updateMirror(ensurePhotoSlot(id),data);
-        invalidate(true);for(const n of [1,2,3])if(reports[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(draft.fields?.['i-report-name']||draft.fields?.['i-h']||'未命名')+(archiveContext?.areaName?'_'+archiveContext.areaName:'')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}
+        applyDraft(draft);this.resolveArchivedNamePolicy(reports);
+        for(const [id,data] of Object.entries(photos))if(data)updateMirror(ensurePhotoSlot(id),data);
+        invalidate(true);for(const n of [1,2,3])if(reports[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(reportDisplayName()||'未命名')+(archiveContext?.areaName?'_'+archiveContext.areaName:'')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}
         refreshChapterOutputs();jumpTo('basic');
+      },
+      resolveArchivedNamePolicy(reports={}){
+        if(!reportNamePolicy&&archiveContext?.areaName){
+          if(Object.values(reports||{}).some(b=>b instanceof Blob))legacyReportDefault=true;
+          else {legacyReportDefault=false;reportNamePolicy='area-first';}
+          syncText(false);
+        }
       },
       async renderAll(){const result={};for(const n of [1,2,3]){if(!pageBlobs[n])await generate(n,true);if(pageBlobs[n])result[n]=pageBlobs[n].blob;}return result;},
       reports:()=>Object.fromEntries(Object.entries(pageBlobs).map(([k,v])=>[k,v.blob])),
-      restoreReports(reports){for(const n of [1,2,3])if(reports?.[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(document.getElementById('i-report-name').value.trim()||document.getElementById('i-h').value||'未命名')+'_'+(archiveContext?.date||'')+(archiveContext?.areaName?'_'+archiveContext.areaName:'')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}refreshChapterOutputs();},
+      restoreReports(reports){this.resolveArchivedNamePolicy(reports);for(const n of [1,2,3])if(reports?.[n] instanceof Blob){pageBlobs[n]={blob:reports[n],signature:pageSignature(n),name:'[ㄌㄌ照護]_'+(reportDisplayName()||'未命名')+'_'+(archiveContext?.date||'')+(archiveContext?.areaName?'_'+archiveContext.areaName:'')+'_0'+n+'.jpg'};document.getElementById('dl-'+n).classList.add('active');document.getElementById('gen-'+n).innerText='✅ 已備妥';}refreshChapterOutputs();},
       jump:jumpTo
     };
 
@@ -1602,7 +1621,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-29',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-30',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1643,7 +1662,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.24');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.25');}
  }
  function watch(worker){
   if(!worker)return;
