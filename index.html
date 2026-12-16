@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.13｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.14｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -274,11 +274,13 @@
         .chapter-output .chapter-output-status{font-size:12px;color:#81735F;margin:0 0 7px}
         .chapter-output .btn-stack{margin:0;gap:6px}
         .chapter-output .btn{font-size:12px;padding:10px 6px}
-        .chapter-output[data-state="rendered"]{background:#EDF3EA;border-color:#C5D4C0}
-        .chapter-output[data-state="rendered"] .chapter-output-status{color:#496749}
-        #workflow-nav [data-report-state="rendered"]{background:#DCE9D8;color:#496749;border-color:#B9CCB3}
-        #workflow-nav [data-report-state="rendered"][aria-current="location"]{background:#5D7959;color:white;border-color:#5D7959}
-        #workflow-nav [data-report-state="partial"]{background:#F1E3CE;color:#785B35;border-color:#D9C29E}
+        .chapter-output[data-state="rendered"]{background:#E5E6EF;border-color:#B8BDD0}
+        .chapter-output[data-state="rendered"] .chapter-output-status{color:#505874}
+        #workflow-nav button[data-report-state="pending"]{background:linear-gradient(135deg,#FBF8F2,#E6DED0);color:#75634C;border-color:#E6DED0}
+        #workflow-nav button[data-report-state="editing"],#workflow-nav button[data-report-state="partial"]{background:#D8C7B0;color:#6F5B45;border-color:#C1AD93}
+        #workflow-nav button[data-report-state="rendered"]{background:#C5C8DB;color:#505874;border-color:#A8AEC8}
+        #workflow-nav button[data-report-state][aria-current="location"]{outline:2px solid #75634C;outline-offset:-2px;box-shadow:inset 0 0 0 1px #FFFFFF80}
+        #workflow-nav button[data-report-state]:focus-visible{outline:2px solid #505874;outline-offset:-2px}
         #workflow-nav [data-anchor="output"]{touch-action:pan-y;user-select:none}
         #output-drawer{position:fixed;z-index:32;overflow:hidden;pointer-events:none;visibility:hidden;border-radius:0 15px 15px 0;max-height:calc(100dvh - 24px)}
         #output-drawer[data-visible="true"]{visibility:visible;pointer-events:auto}
@@ -291,18 +293,18 @@
         #output-drawer .drawer-full{width:100%;margin-top:8px}
         #output-drawer .drawer-row{background:#FFFFFF;border:1px solid #E6DED0;border-radius:10px;padding:7px;margin-bottom:6px;touch-action:pan-y}
         #output-drawer .drawer-row[data-selected="true"]{border-color:#AC9876;box-shadow:inset 3px 0 #AC9876}
-        #output-drawer .drawer-row[data-state="rendered"]{background:#EDF3EA}
+        #output-drawer .drawer-row[data-state="rendered"]{background:#E5E6EF}
         #output-drawer .drawer-row-title{font-size:13px;font-weight:600;color:var(--m-purple);margin:0 0 4px}
         #output-drawer .drawer-row-status{font-size:11px;color:#81735F;margin:0 0 5px}
-        #output-drawer .drawer-row[data-state="rendered"] .drawer-row-status{color:#496749}
+        #output-drawer .drawer-row[data-state="rendered"] .drawer-row-status{color:#505874}
         #output-drawer .btn-stack{margin:0;gap:5px}
         #output-drawer .btn{font-size:12px;padding:9px 6px;min-height:36px}
         #output-drawer .btn[disabled]{opacity:.55;pointer-events:none}
         body[data-workspace-mode="sealed"] #output-drawer .btn-gen{display:none}
         @media(prefers-reduced-motion:reduce){#output-drawer .drawer-inner{transition:none}}
-        @keyframes output-nudge{0%,100%{box-shadow:none}50%{box-shadow:inset 0 0 0 2px #AF9768,0 0 7px #B79B6980;background:#F1DFB9;color:#6D542E}}
+        @keyframes output-nudge{0%,100%{box-shadow:none}50%{box-shadow:inset 0 0 0 2px #9EA6C5,0 0 9px #9EA6C580;background:#D9DDEE;color:#505874}}
         .output-nudge{animation:output-nudge .55s ease-in-out 3}
-        @media(prefers-reduced-motion:reduce){.output-nudge{animation:none;outline:2px solid #AF9768}}
+        @media(prefers-reduced-motion:reduce){.output-nudge{animation:none;outline:2px solid #9EA6C5}}
     </style>
 </head>
 <body data-workspace-mode="setup">
@@ -311,7 +313,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.13</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.14</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -863,6 +865,38 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         status.setAttribute('role','status');const gen=controlButton('產生第 0'+def.n+' 頁',()=>document.getElementById('gen-'+def.n).click(),'btn btn-gen');
         const dl=controlButton('下載第 0'+def.n+' 頁',()=>trigDL(def.n),'btn btn-dl');row.append(gen,dl);panel.append(status,row);section.append(panel);chapterPanels.set(def.n,{panel,status,gen,dl,section});
     }
+    // Each care block is independent; an empty block is not completed by rendering its chapter.
+    function sectionNodes(id){
+        const anchor=document.getElementById(id),nodes=[anchor];
+        for(let el=anchor.nextElementSibling;el&&!el.classList.contains('workflow-anchor')&&!el.classList.contains('chapter-output');el=el.nextElementSibling)nodes.push(el);
+        return nodes;
+    }
+    function sectionHasCare(id){
+        return sectionNodes(id).some(root=>{
+            const matches=selector=>[...(root.matches(selector)?[root]:[]),...root.querySelectorAll(selector)];
+            return matches('.has-photo,.tag-btn.active,input[type="radio"]:checked,input[type="checkbox"]:checked').length>0 ||
+                matches('textarea,input[type="text"],input[type="number"]').some(el=>el.value.trim()!=='');
+        });
+    }
+    function sectionForTarget(target){
+        return chapterDefs.flatMap(d=>d.anchors).find(id=>sectionNodes(id).some(n=>n===target||n.contains(target)));
+    }
+    const pulseTimers=new WeakMap();
+    function pulseOutput(n){
+        for(const el of [outBookmark,chapterPanels.get(n)?.panel].filter(Boolean)){
+            el.classList.remove('output-nudge');void el.offsetWidth;el.classList.add('output-nudge');
+            clearTimeout(pulseTimers.get(el));pulseTimers.set(el,setTimeout(()=>el.classList.remove('output-nudge'),1800));
+        }
+    }
+    function queueChapterNudge(id){
+        const def=chapterDefs.find(d=>d.last===id);
+        if(!ready||archiveLock||document.body.dataset.workspaceMode!=='edit'||!def||!sectionHasCare(id)||remindedChapters.has(def.n)||pageBlobs[def.n])return;
+        clearTimeout(chapterReminderTimer);const ctx=archiveContext?.id;
+        chapterReminderTimer=setTimeout(()=>{
+            if(archiveLock||archiveContext?.id!==ctx||document.body.dataset.workspaceMode!=='edit'||pageBlobs[def.n]||remindedChapters.has(def.n)||!sectionHasCare(id))return;
+            remindedChapters.add(def.n);lastNudgedChapter=def.n;pulseOutput(def.n);
+        },450);
+    }
     function refreshChapterOutputs(){
         let count=0;
         for(const def of chapterDefs){
@@ -871,7 +905,13 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const state=rendered?'rendered':'pending',label=busy?'正在產生第 0'+def.n+' 頁…':rendered?'第 0'+def.n+' 頁已產生・可下載':'第 0'+def.n+' 頁尚未產生';
             p.panel.dataset.state=state;if(p.status.textContent!==label)p.status.textContent=label;
             p.gen.disabled=busy;p.dl.disabled=!rendered||busy;p.dl.classList.toggle('active',rendered&&!busy);p.gen.textContent=rendered?'重新產生':'產生第 0'+def.n+' 頁';
-            for(const id of def.anchors)workflowNav.querySelector('[data-anchor="'+id+'"]').dataset.reportState=state;
+            for(const id of def.anchors){
+                const tab=workflowNav.querySelector('[data-anchor="'+id+'"]'),hasCare=sectionHasCare(id);
+                const blockState=hasCare?(rendered?'rendered':'editing'):'pending';
+                tab.dataset.reportState=blockState;
+                const label=({pending:'尚未記錄',editing:'編輯中・尚未輸出最新成品',rendered:'已輸出'})[blockState];
+                tab.title=label;tab.setAttribute('aria-label',tab.textContent+'，'+label);
+            }
         }
         const out=workflowNav.querySelector('[data-anchor="output"]');out.dataset.reportState=count===3?'rendered':count?'partial':'pending';out.title='已產生 '+count+' / 3 頁';
         out.setAttribute('aria-label','輸出抽屜，已產生 '+count+' / 3 頁，向右滑或點按開啟');refreshDrawerOutputs();
@@ -880,10 +920,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         if(!event.isTrusted||!ready||archiveLock||document.body.dataset.workspaceMode!=='edit')return;
         const target=event.target;if(!(target instanceof Element)||target.closest('.chapter-output'))return;
         if(event.type==='click'&&!target.closest('.tag-btn'))return;
-        const def=chapterDefs.find(d=>{const p=chapterPanels.get(d.n),anchor=document.getElementById(d.last);return p.section.contains(target)&&(anchor.contains(target)||!!(anchor.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));});
-        if(!def||remindedChapters.has(def.n)||pageBlobs[def.n])return;
-        clearTimeout(chapterReminderTimer);const ctx=archiveContext?.id;
-        chapterReminderTimer=setTimeout(()=>{if(archiveLock||archiveContext?.id!==ctx||pageBlobs[def.n]||remindedChapters.has(def.n))return;remindedChapters.add(def.n);lastNudgedChapter=def.n;const out=workflowNav.querySelector('[data-anchor="output"]'),panel=chapterPanels.get(def.n).panel;for(const el of [out,panel]){el.classList.remove('output-nudge');void el.offsetWidth;el.classList.add('output-nudge');setTimeout(()=>el.classList.remove('output-nudge'),1800);}},850);
+        if(target.matches('input[type="file"]'))return;
+        queueChapterNudge(sectionForTarget(target));
     }
     for(const type of ['change','input','click'])document.addEventListener(type,nudgeChapter);
     refreshChapterOutputs();
@@ -1000,9 +1038,10 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     function pageSignature(n){return document.getElementById('page-'+n).innerHTML;}
     function invalidate(force=false) {
         revision++;
-        if(force){closeOutputDrawer();pageBlobs={};remindedChapters.clear();lastNudgedChapter=0;clearTimeout(chapterReminderTimer);}
+        if(force){closeOutputDrawer();pageBlobs={};remindedChapters.clear();lastNudgedChapter=0;clearTimeout(chapterReminderTimer);document.querySelectorAll('.output-nudge').forEach(el=>el.classList.remove('output-nudge'));}
         for(const n of [1,2,3]){
             if(pageBlobs[n]&&pageBlobs[n].signature===pageSignature(n))continue;
+            if(pageBlobs[n])remindedChapters.delete(n);
             delete pageBlobs[n];
             document.getElementById('dl-'+n).classList.remove('active');
             if(!document.getElementById('gen-'+n).disabled)document.getElementById('gen-'+n).innerText='🚀 產生第 0'+n+' 頁高清圖';
@@ -1038,7 +1077,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     req.onsuccess = async e => {
         db = e.target.result;
         db.onversionchange = () => db.close();
-        try { await loadAll(); ready = true; photoInputs.forEach(i => i.disabled = false); }
+        try { await loadAll(); ready = true; photoInputs.forEach(i => i.disabled = false); refreshChapterOutputs(); }
         catch (error) { storageError(); }
     };
     function readDB(storeName, key) {
@@ -1340,7 +1379,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 if (photoVersions[input.dataset.id] !== version) return;
                 await writeDB('photos', store => store.put(data,input.dataset.id));
                 if (photoVersions[input.dataset.id] !== version) return;
-                updateMirror(input,data); invalidate();
+                updateMirror(input,data); invalidate();queueChapterNudge(photoArea(input));
             } catch(error) { alert('這張照片無法讀取或儲存，請重新選擇。'); }
             finally { input.value = ''; }
         })();
@@ -1388,7 +1427,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             const n = new Date();
             const ts = `${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}`;
             pageBlobs[num] = {blob,signature:pageSignature(num),name:`[ㄌㄌ照護]_${petName}_${names[num-1]}_${ts}.jpg`};
-            btn.innerText = '✅ 成功'; dlBtn.classList.add('active'); if(!quiet){if(archiveContext&&!archiveLock)archiveEditHook?.();if(!inline)alert(`✅ 第 0${num} 頁高清報告已備妥！`);}
+            btn.innerText = '✅ 成功'; dlBtn.classList.add('active'); if(!quiet){pulseOutput(num);if(archiveContext&&!archiveLock)archiveEditHook?.();if(!inline)alert(`✅ 第 0${num} 頁高清報告已備妥！`);}
         } catch(error) { btn.innerText = '❌ 請重試'; if(!quiet)alert('圖片尚未準備完成，請確認網路後重新產生。'); }
         finally { btn.disabled = false;refreshChapterOutputs(); }
     }
@@ -1451,7 +1490,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-18',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-19',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1492,7 +1531,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.13');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.14');}
  }
  function watch(worker){
   if(!worker)return;
