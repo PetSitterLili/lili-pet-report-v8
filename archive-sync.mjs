@@ -1,4 +1,4 @@
-import {assertId,reportReady} from './archive-model.mjs';
+import {assertId,reportReady,sameVisitIdentity,validateVisitArea} from './archive-model.mjs';
 import {sha256,jsonBlob,CloudConflict,AuthRequired} from './drive-vault.mjs';
 const tables={family:'families',period:'periods',visit:'visits'},prefix={family:'f',period:'c',visit:'v'};
 const hashValid=h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h);
@@ -30,10 +30,10 @@ function stripLocal(record){const {syncState,photos,reports,...data}=record;retu
   const family=safeReportNamePart(record.draft?.fields?.['i-h'])||'家庭未命名';
   const date=record.date,slot=safeReportNamePart(record.visitLabel,24);
   const pages={'1':'01飲食與補水','2':'02生理與醫囑','3':'03互動與驗收'};
-  return [family,date,slot,pages[page],record.id,hash.slice(0,12)].filter(Boolean).join('_')+'.jpg';
+  return [family,date,slot,safeReportNamePart(record.areaName,36),pages[page],record.id,hash.slice(0,12)].filter(Boolean).join('_')+'.jpg';
  }
 export async function packageRecord(kind,record,{legacy=false}={}){
- assertId(record.id,prefix[kind]);const assets=[],refs={photos:{},reports:{}};
+ assertId(record.id,prefix[kind]);if(kind==='visit')validateVisitArea(record);const assets=[],refs={photos:{},reports:{}};
  const reportOnly=kind==='visit'&&!legacy&&record.status==='completed'&&reportReady(record.reports);
  if(kind==='visit'){
   if(!reportOnly)for(const [slot,data] of Object.entries(record.photos||{})){
@@ -81,7 +81,7 @@ export class SyncEngine{
   for(const file of files){const body=await readHead(this.vault,file);versions.push({hash:file.appProperties.hash,payloadHash:body.payloadHash,remoteRevision:body.revision,record:await unpack(this.vault,body,()=>true)});}
   let eligible=kind==='visit'&&!!local&&versions.length===1&&!entry?.conflict;
   if(eligible){const remote=versions[0].record;
-   eligible=local.id===remote.id&&local.familyId===remote.familyId&&local.periodId===remote.periodId&&local.date===remote.date&&local.visitLabel===remote.visitLabel;
+   eligible=sameVisitIdentity(local,remote);
    for(const [k,parentId] of [['family',local.familyId],['period',local.periodId]]){
     const parent=graph.get(k+':'+parentId),cp=await this.store.cloudGet('head:'+k+':'+parentId),row=await this.store.get(tables[k],parentId);
     if(!parent?.head||parent.conflict||!cp||cp.hash!==parent.head.appProperties.hash||cp.localRevision!==row?.revision)eligible=false;

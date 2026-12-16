@@ -1,0 +1,65 @@
+import {newFamily,newPeriod,newVisit,makeAreas,newOuting,visitContext,buildSnapshot,outingProgress,sameVisitIdentity,verifyParents} from '../archive-model.mjs';
+import {openArchive} from '../archive-store.mjs';
+import {packageRecord,SyncEngine} from '../archive-sync.mjs';
+import {sha256} from '../drive-vault.mjs';
+// Isolated browser test; random test DB names; memory vault, no Google OAuth/network.
+export async function testOuting(log=console.log){
+ let checks=0;
+ const ok=(label,value)=>{if(!value)throw Error('FAIL '+label);checks++;log('PASS '+label)};
+ const rejected=async(label,fn)=>{let fail=false;try{await fn()}catch{fail=true}ok(label,fail)};
+ const store=await openArchive('LiliOutingTest-'+crypto.randomUUID()),restore=await openArchive('LiliOutingRestore-'+crypto.randomUUID());
+ try{
+ const family=newFamily('虛構家庭',['測試貓']),period=newPeriod(family.id,'2026-12-16','2026-12-20',2,['2026-12-16','2026-12-20']);
+ const areas=makeAreas(['一樓','二樓','三樓','四樓']);
+ await store.saveFamily({...family,areas});await store.savePeriod(period);
+ ok('template retains stable identifiers',makeAreas(['三樓','一樓'],areas)[0].id===areas[2].id);
+ await rejected('duplicate area labels rejected',()=>makeAreas(['一樓','一樓']));
+ const initial=newOuting(family.id,period.id,'2026-12-16','晚',areas);
+ const draft=v=>({fields:{'i-h':family.name,'i-report-name':v.areaName||''},health:{},stoolGroups:[],archiveContext:visitContext(v)});
+ const snap=v=>buildSnapshot({visit:v,family,period,draft:draft(v)});
+ const snapshots=initial.map(snap);
+ ok('four regional IDs, one outing ID',new Set(initial.map(v=>v.id)).size===4&&new Set(initial.map(v=>v.outingId)).size===1);
+ await rejected('single regional journal cannot bypass atomic creation',()=>store.saveVisit(snapshots[0]));
+ await rejected('missing zone rejects whole creation',()=>store.saveOuting(snapshots.slice(0,3)));
+ ok('failed create leaves no visit or queue',(await store.list('visits')).length===0&&(await store.list('queue')).length===0);
+ await rejected('duplicate area rejects whole creation',()=>store.saveOuting([...snapshots.slice(0,3),{...snapshots[0],id:snapshots[3].id,draft:{...snapshots[0].draft,archiveContext:{...snapshots[0].draft.archiveContext,id:snapshots[3].id}}}]));
+ ok('duplicate failure leaves no records',(await store.list('visits')).length===0);
+ const rows=await store.saveOuting(snapshots);
+ ok('atomic creation stores four independent journals and queues',rows.length===4&&(await store.list('queue')).length===4);
+ await rejected('same outing cannot be created again',()=>store.saveOuting(snapshots));
+ const photo='data:image/png;base64,YQ==',reports=Object.fromEntries([1,2,3].map(n=>[n,new Blob(['test-jpeg-'+n],{type:'image/jpeg'})]));
+ const done=await store.saveVisit(buildSnapshot({visit:rows[0],family,period,draft:{...draft(rows[0]),fields:{...draft(rows[0]).fields,'i-f':'A ONLY'}},photos:{p1:photo},reports,complete:true}));
+ ok('one area ready is not one completed outing',outingProgress(await store.visitIndex()).completed===0&&outingProgress(await store.visitIndex()).completedJournals===1);
+ ok('neighbor still empty',(await store.get('visits',rows[1].id)).draft.fields['i-f']===undefined&&Object.keys((await store.get('visits',rows[1].id)).photos).length===0);
+ await rejected('unknown zone with missing label refused',()=>verifyParents({...rows[0],areaId:'a-unknown123',areaName:undefined},family,period));
+ await rejected('wrong zone draft context refused',()=>buildSnapshot({visit:rows[1],family,period,draft:draft(rows[0])}));
+ await rejected('zone metadata cannot be changed in place',()=>store.saveVisit({...done,areaId:areas[1].id,areaName:areas[1].name,revision:done.revision+1}));
+ await rejected('completed journal cannot be demoted',()=>store.saveVisit({...done,status:'draft',revision:done.revision+1}));
+ const payload=await packageRecord('visit',done);
+ ok('cloud package keeps regional identity and only three final images',payload.payload.record.outingId===done.outingId&&payload.payload.record.areaId===done.areaId&&payload.assets.length===3&&payload.assets.every(a=>a.name.includes('一樓')));
+ for(const row of rows.slice(1))await store.saveVisit(buildSnapshot({visit:row,family,period,draft:draft(row),reports,complete:true}));
+ ok('four complete journals count as one completed outing',outingProgress(await store.visitIndex()).completed===1&&outingProgress(await store.visitIndex()).completedJournals===4);
+ const legacy=newVisit(family.id,period.id,'2026-12-20','早');await store.saveVisit(buildSnapshot({visit:legacy,family,period,draft:draft(legacy),reports,complete:true}));
+ ok('legacy journal stays independent',outingProgress(await store.visitIndex()).completed===2&&!Object.hasOwn(await store.get('visits',legacy.id),'outingId'));
+ // In-memory implementation of immutable vault API, with actual package/hash checks.
+ const files=[],blobs=new Map();
+ const vault={async inventory(){return files.map(f=>structuredClone(f))},async find(key){return files.filter(f=>f.appProperties.key===key)},async put(asset){const old=files.find(f=>f.appProperties.key===asset.key);if(old)return old;const file={id:crypto.randomUUID(),name:asset.name,appProperties:{...asset.properties,key:asset.key,hash:asset.hash,role:asset.role}};if(await sha256(asset.blob)!==asset.hash)throw Error('hash');files.push(file);blobs.set(file.id,asset.blob);return file},async read(file,key,hash,role){const blob=blobs.get(file.id);if(file.appProperties.key!==key||file.appProperties.role!==role||await sha256(blob)!==hash)throw Error('bad asset');return blob}};
+ const sync=await new SyncEngine(store,vault).sync();
+ ok('simulated sync completed without errors',sync.errors.length===0&&sync.pushed===7);
+ const recovered=await new SyncEngine(restore,vault).sync();
+ ok('simulated restore completed',recovered.errors.length===0&&recovered.pulled===7);
+ const restored=await restore.get('visits',done.id);
+ ok('restore preserves region identity and original JPEG',sameVisitIdentity(restored,done)&&await sha256(restored.reports[1])===await sha256(done.reports[1]));
+ ok('restored outing progress correct',outingProgress(await restore.visitIndex()).completed===2);
+ await rejected('cloud cannot reassign existing region',()=>restore.acceptCloud('visit',{...restored,areaId:areas[1].id,areaName:areas[1].name,revision:restored.revision+1},restored.revision,{}));
+ ok('rejected import preserves original identity',sameVisitIdentity(await restore.get('visits',done.id),restored));
+ ok('partial cloud restore cannot count completed outing',outingProgress([restored]).completed===0);
+ const partial=await openArchive('LiliOutingPartial-'+crypto.randomUUID());try{
+ await partial.saveFamily({...family,areas});await partial.savePeriod(period);
+ const zone=await restore.get('visits',rows[1].id);await partial.acceptCloud('visit',zone,null,{});
+ await rejected('partial cloud outing cannot be duplicated by batch creation',()=>partial.saveOuting(snapshots));
+ ok('partial cloud zone remains intact',(await partial.list('visits')).length===1&&sameVisitIdentity(await partial.get('visits',zone.id),zone));
+ }finally{partial.close()}
+ return checks;
+ }finally{store.close();restore.close()}
+}

@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Running outing test</title><pre id="log"></pre><script type="module">
+import {testOuting} from './outing-foundation.mjs';
+const log=t=>document.getElementById('log').textContent+=t+'\n';
+try{const n=await testOuting(log);log(n+' checks passed');document.title='PASS'}catch(e){log(e.stack);document.title='FAIL'}
+</script>

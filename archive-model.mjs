@@ -38,7 +38,53 @@ export function newPeriod(familyId,start,end,expectedVisits=null,serviceDates=un
  return validatePeriod({schema:SCHEMA,id:newId('c'),familyId,start,end,expectedVisits,revision:1,...(serviceDates!==undefined?{serviceDates}:{})});
 }
 export function newVisit(familyId,periodId,date,visitLabel=''){assertId(familyId,'f');assertId(periodId,'c');validDate(date);return {schema:SCHEMA,id:newId('v'),familyId,periodId,date,visitLabel:clean(visitLabel),revision:0,status:'draft',createdAt:new Date().toISOString()};}
-export function verifyParents(visit,family,period){assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
+// An outing groups independent visit records. Never infer grouping from date or labels.
+export function validateAreas(areas){
+ if(!Array.isArray(areas)||areas.length<2)throw Error('多區域照護至少需要兩區');
+ const ids=new Set(),names=new Set();
+ for(const a of areas){assertId(a.id,'a');if(typeof a.name!=='string'||!a.name.trim()||a.name!==a.name.trim()||ids.has(a.id)||names.has(a.name))throw Error('區域名稱或識別碼重複、無效');ids.add(a.id);names.add(a.name);}
+ return areas;
+}
+export function makeAreas(names,previous=[]){
+ const list=names.map(clean).filter(Boolean);if(new Set(list).size!==list.length)throw Error('區域名稱不得重複');
+ return validateAreas(list.map(name=>({id:previous.find(a=>a.name===name)?.id||newId('a'),name})));
+}
+export function newOuting(familyId,periodId,date,visitLabel,areas){
+ validateAreas(areas);const outingId=newId('o');
+ return areas.map(a=>({...newVisit(familyId,periodId,date,visitLabel),outingId,areaId:a.id,areaName:a.name,outingAreas:structuredClone(areas)}));
+}
+export function validateVisitArea(v){
+ const keys=['outingId','areaId','areaName','outingAreas'];
+ if(!keys.some(k=>Object.hasOwn(v,k)))return v;
+ assertId(v.outingId,'o');assertId(v.areaId,'a');validateAreas(v.outingAreas);
+ if(typeof v.areaName!=='string'||!v.areaName||v.outingAreas.find(a=>a.id===v.areaId)?.name!==v.areaName)throw Error('照護區域與本次到府不一致');
+ return v;
+}
+function areaIdentity(v){return JSON.stringify([v.outingId??null,v.areaId??null,v.areaName??null,v.outingAreas?.map(a=>[a.id,a.name])??null]);}
+export function visitContext(v){
+ return {id:v.id,familyId:v.familyId,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel,...(v.outingId?{outingId:v.outingId,areaId:v.areaId,areaName:v.areaName,outingAreas:structuredClone(v.outingAreas)}:{})};
+}
+export function sameVisitIdentity(a,b){return a.id===b.id&&a.familyId===b.familyId&&a.periodId===b.periodId&&a.date===b.date&&a.visitLabel===b.visitLabel&&areaIdentity(a)===areaIdentity(b);}
+export function sameOuting(a,b){
+ return !!a.outingId&&a.outingId===b.outingId&&a.familyId===b.familyId&&a.periodId===b.periodId&&a.date===b.date&&a.visitLabel===b.visitLabel&&JSON.stringify(a.outingAreas?.map(x=>[x.id,x.name]))===JSON.stringify(b.outingAreas?.map(x=>[x.id,x.name]));
+}
+export function verifyOutingPeers(record,records){
+ validateVisitArea(record);if(!record.outingId)return;
+ for(const other of records){if(other.id===record.id||other.outingId!==record.outingId)continue;
+  if(!sameOuting(record,other)||record.areaId===other.areaId)throw Error('多區域到府識別衝突，原紀錄保留');
+ }
+}
+export function outingProgress(visits){
+ const groups=new Map();
+ for(const v of visits){validateVisitArea(v);const key=v.outingId||v.id;let group=groups.get(key);
+  if(!group){group={key,expected:v.outingAreas?.length||1,records:[]};groups.set(key,group);}
+  if(group.records.some(r=>r.id===v.id))throw Error('重複日誌識別碼');
+  verifyOutingPeers(v,group.records);group.records.push(v);
+ }
+ const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(v=>v.status==='completed'&&(!v.outingId||v.renderState==='ready')).length}));
+ return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(v=>v.status==='completed'&&v.renderState==='ready').length,groups:rows};
+}
+export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){
  const result=structuredClone(draft),roster=family.pets,prior=previousDraft?.health||{};
  const map=(names,refs=[])=>Array.isArray(names)?names.map(name=>{const retained=refs.filter(r=>r.name===name&&r.petId&&roster.some(p=>p.id===r.petId));if(retained.length===1)return {name,petId:retained[0].petId};const active=roster.filter(p=>p.active&&p.name===name);const matches=active.length?active:roster.filter(p=>p.name===name);return {name,petId:matches.length===1?matches[0].id:null};}):[];
@@ -56,17 +102,18 @@ export function summarize(period,visits){
    const draft=v.draft||{},stool=stoolStats(draft.stoolGroups||[]),health=draft.health||{},flags=[...new Set((draft.followReasons||[]).filter(Boolean))];
    const medical=(health.medical||[]).map(m=>({label:m.label,pets:m.petRefs||m.pets||[]}));
    if(clean(health.other))medical.push({label:health.other,pets:health.otherPetRefs||health.otherPets||[]});
-   return {id:v.id,date:v.date,visitLabel:v.visitLabel,stool,medical,observations:health.observations||[],body:health.body||[],flags,vomit:health.vomit||'',note:draft.fields?.['i-m']||'',syncState:v.syncState||'waiting'};
+   return {id:v.id,date:v.date,visitLabel:v.visitLabel,...(v.areaName?{areaName:v.areaName}:{}),stool,medical,observations:health.observations||[],body:health.body||[],flags,vomit:health.vomit||'',note:draft.fields?.['i-m']||'',syncState:v.syncState||'waiting'};
  });
- let zeroStreak=0;for(let i=rows.length-1;i>=0&&rows[i].stool.zero;i--)zeroStreak++;
+ let zeroStreak=0;for(let i=rows.length-1;i>=0&&!rows[i].areaName&&rows[i].stool.zero;i--)zeroStreak++;
  const countRows=rows.filter(r=>r.stool.count!==null);
- return {periodId:period.id,completed:rows.length,expectedVisits:period.expectedVisits,stoolObservedVisits:rows.filter(r=>r.stool.observed).length,stoolCount:countRows.length?countRows.reduce((n,r)=>n+r.stool.count,0):null,stoolIncompleteVisits:rows.filter(r=>!r.stool.complete).length,medicalVisits:rows.filter(r=>r.medical.length).length,zeroStreak,followUp:rows.flatMap(r=>r.flags.map(reason=>({id:r.id,date:r.date,visitLabel:r.visitLabel,reason}))),rows};
+ return {periodId:period.id,completed:visits.some(v=>v.outingId)?outingProgress(visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id)).completed:rows.length,completedJournals:rows.length,expectedVisits:period.expectedVisits,stoolObservedVisits:rows.filter(r=>r.stool.observed).length,stoolCount:countRows.length?countRows.reduce((n,r)=>n+r.stool.count,0):null,stoolIncompleteVisits:rows.filter(r=>!r.stool.complete).length,medicalVisits:rows.filter(r=>r.medical.length).length,zeroStreak,followUp:rows.flatMap(r=>r.flags.map(reason=>({id:r.id,date:r.date,visitLabel:r.visitLabel,reason}))),rows};
 }
 export function reportReady(reports){return [1,2,3].every(n=>reports?.[n] instanceof Blob&&reports[n].size>0&&reports[n].type==='image/jpeg');}
 export function buildSnapshot({visit,family,period,draft,photos={},reports={},complete=false,now=new Date()}){
  verifyParents(visit,family,period);if(!draft||typeof draft!=='object')throw Error('沒有可保存的照護資料');
+ if(visit.outingId&&(!draft.archiveContext||!sameVisitIdentity(visit,draft.archiveContext)))throw Error('區域草稿與歸檔識別不一致');
  if(complete&&Object.keys(draft.legacyHealth||{}).some(k=>['energy','appetite','mood'].includes(k)))throw Error('請先確認舊版星等觀察');
  const status=complete||visit.status==='completed'?'completed':'draft';
  return {...visit,schema:SCHEMA,revision:visit.revision+1,status,updatedAt:now.toISOString(),draft:attachPetIds(draft,family,visit.draft),photos:structuredClone(photos),reports:structuredClone(reports),renderState:status==='completed'&&!reportReady(reports)?'pending-render':reportReady(reports)?'ready':'not-requested',syncState:'waiting'};
 }
-export function assertRevision(existing,next){if(!existing){if(next.revision!==1)throw Error('找不到前一版資料，拒絕寫入');return;}if(existing.id!==next.id||existing.familyId!==next.familyId||existing.periodId!==next.periodId||next.revision!==existing.revision+1)throw Error('資料版本或歸檔位置衝突，本機原紀錄保留');}
+export function assertRevision(existing,next){if(!existing){if(next.revision!==1)throw Error('找不到前一版資料，拒絕寫入');return;}if(!sameVisitIdentity(existing,next)||next.revision!==existing.revision+1)throw Error('資料版本或歸檔位置衝突，本機原紀錄保留');}
