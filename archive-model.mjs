@@ -74,6 +74,9 @@ export function verifyOutingPeers(record,records){
   if(!sameOuting(record,other)||record.areaId===other.areaId)throw Error('多區域到府識別衝突，原紀錄保留');
  }
 }
+// Explicit confirmation is an alternative to complete, current three-page output.
+// Preserve the original single-area completion rule.
+export function careComplete(v){return v.status==='completed'||(!!v.outingId&&v.renderState==='ready');}
 export function outingProgress(visits){
  const groups=new Map();
  for(const v of visits){validateVisitArea(v);const key=v.outingId||v.id;let group=groups.get(key);
@@ -81,10 +84,10 @@ export function outingProgress(visits){
   if(group.records.some(r=>r.id===v.id))throw Error('重複日誌識別碼');
   verifyOutingPeers(v,group.records);group.records.push(v);
  }
- // Completion is an explicit caregiver decision, never inferred from field coverage or image output.
- // Image readiness remains a separate signal; unfinished output must not undo care confirmation.
- const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(v=>v.status==='completed').length,outputReady:g.records.filter(v=>v.renderState==='ready').length}));
- return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(v=>v.status==='completed').length,outputReadyJournals:visits.filter(v=>v.renderState==='ready').length,pendingOutputJournals:visits.filter(v=>v.status==='completed'&&v.renderState!=='ready').length,groups:rows};
+ // Either a manually confirmed area or a fully rendered area counts as done.
+ // Manual confirmation does not fabricate content or change output/backup readiness.
+ const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(careComplete).length,outputReady:g.records.filter(v=>v.renderState==='ready').length}));
+ return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(careComplete).length,outputReadyJournals:visits.filter(v=>v.renderState==='ready').length,pendingOutputJournals:visits.filter(v=>v.status==='completed'&&v.renderState!=='ready').length,groups:rows};
 }
 export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){
@@ -100,7 +103,7 @@ export function stoolStats(groups=[]){
  return {count,complete:meaningful.length>0&&meaningful.length===valid.length,observed:count!==null&&count>0,zero:count===0&&meaningful.length===valid.length};
 }
 export function summarize(period,visits){
- const rows=visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id&&v.status==='completed').sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)).map(v=>{
+ const rows=visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id&&careComplete(v)).sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)).map(v=>{
    const draft=v.draft||{},stool=stoolStats(draft.stoolGroups||[]),health=draft.health||{},flags=[...new Set((draft.followReasons||[]).filter(Boolean))];
    const medical=(health.medical||[]).map(m=>({label:m.label,pets:m.petRefs||m.pets||[]}));
    if(clean(health.other))medical.push({label:health.other,pets:health.otherPetRefs||health.otherPets||[]});
