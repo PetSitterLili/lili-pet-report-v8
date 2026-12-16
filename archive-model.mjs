@@ -111,14 +111,15 @@ export function summarize(period,visits){
  });
  let zeroStreak=0;for(let i=rows.length-1;i>=0&&!rows[i].areaName&&rows[i].stool.zero;i--)zeroStreak++;
  const countRows=rows.filter(r=>r.stool.count!==null);
- return {periodId:period.id,completed:visits.some(v=>v.outingId)?outingProgress(visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id)).completed:rows.length,completedJournals:rows.length,expectedVisits:period.expectedVisits,stoolObservedVisits:rows.filter(r=>r.stool.observed).length,stoolCount:countRows.length?countRows.reduce((n,r)=>n+r.stool.count,0):null,stoolIncompleteVisits:rows.filter(r=>!r.stool.complete).length,medicalVisits:rows.filter(r=>r.medical.length).length,zeroStreak,followUp:rows.flatMap(r=>r.flags.map(reason=>({id:r.id,date:r.date,visitLabel:r.visitLabel,reason}))),rows};
+ return {periodId:period.id,completed:visits.some(v=>v.outingId)?outingProgress(visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id)).completed:rows.length,completedJournals:rows.length,expectedVisits:period.expectedVisits,stoolObservedVisits:rows.filter(r=>r.stool.observed).length,stoolCount:countRows.length?countRows.reduce((n,r)=>n+r.stool.count,0):null,stoolIncompleteVisits:rows.filter(r=>!r.stool.complete).length,medicalVisits:rows.filter(r=>r.medical.length).length,zeroStreak,followUp:rows.flatMap(r=>r.flags.map(reason=>({id:r.id,date:r.date,visitLabel:r.visitLabel,...(r.areaName?{areaName:r.areaName}:{}),reason}))),rows};
 }
 export function reportReady(reports){return [1,2,3].every(n=>reports?.[n] instanceof Blob&&reports[n].size>0&&reports[n].type==='image/jpeg');}
-export function buildSnapshot({visit,family,period,draft,photos={},reports={},complete=false,now=new Date()}){
+export function buildSnapshot({visit,family,period,draft,photos={},reports={},complete=false,blockProgress,now=new Date()}){
  verifyParents(visit,family,period);if(!draft||typeof draft!=='object')throw Error('沒有可保存的照護資料');
  if(visit.outingId&&(!draft.archiveContext||!sameVisitIdentity(visit,draft.archiveContext)))throw Error('區域草稿與歸檔識別不一致');
  if(complete&&Object.keys(draft.legacyHealth||{}).some(k=>['energy','appetite','mood'].includes(k)))throw Error('請先確認舊版星等觀察');
- const status=complete||visit.status==='completed'?'completed':'draft';
- return {...visit,schema:SCHEMA,revision:visit.revision+1,status,updatedAt:now.toISOString(),draft:attachPetIds(draft,family,visit.draft),photos:structuredClone(photos),reports:structuredClone(reports),renderState:status==='completed'&&!reportReady(reports)?'pending-render':reportReady(reports)?'ready':'not-requested',syncState:'waiting'};
+ const status=complete||visit.status==='completed'||(visit.outingId&&reportReady(reports))?'completed':'draft';
+ if(blockProgress!==undefined&&(!Array.isArray(blockProgress)||blockProgress.length!==6||blockProgress.some(v=>!['pending','editing','rendered'].includes(v))))throw Error('區塊進度格式錯誤');
+ return {...visit,...(blockProgress!==undefined?{blockProgress}:{}),schema:SCHEMA,revision:visit.revision+1,status,updatedAt:now.toISOString(),draft:attachPetIds(draft,family,visit.draft),photos:structuredClone(photos),reports:structuredClone(reports),renderState:status==='completed'&&!reportReady(reports)?'pending-render':reportReady(reports)?'ready':'not-requested',syncState:'waiting'};
 }
 export function assertRevision(existing,next){if(!existing){if(next.revision!==1)throw Error('找不到前一版資料，拒絕寫入');return;}if(!sameVisitIdentity(existing,next)||next.revision!==existing.revision+1)throw Error('資料版本或歸檔位置衝突，本機原紀錄保留');}

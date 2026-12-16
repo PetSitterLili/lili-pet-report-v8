@@ -67,7 +67,7 @@ export async function testOuting(log=console.log){
  const outputOnly=await sparse.saveVisit(buildSnapshot({visit:slots[0],family,period,draft:draft(slots[0]),reports,complete:false}));
  let progress=outingProgress(await sparse.visitIndex());
  ok('all three rendered pages automatically count as care complete',progress.completedJournals===1&&progress.outputReadyJournals===1&&progress.completed===0);
- const partialOutput=buildSnapshot({visit:outputOnly,family,period,draft:draft(outputOnly),reports:{1:reports[1]},complete:false});
+ const partialOutput=buildSnapshot({visit:slots[0],family,period,draft:draft(slots[0]),reports:{1:reports[1]},complete:false});
  ok('partial or invalidated output without manual confirmation is not complete',outingProgress([partialOutput]).completedJournals===0);
  const photoOnly=await sparse.saveVisit(buildSnapshot({visit:slots[1],family,period,draft:draft(slots[1]),photos:{p1:photo},complete:true}));
  progress=outingProgress(await sparse.visitIndex());

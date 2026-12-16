@@ -1,4 +1,4 @@
-import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,summarize,reportReady,verifyParents,periodAllowsDate} from './archive-model.mjs';
+import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,summarize,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,careComplete} from './archive-model.mjs';
 import {openArchive} from './archive-store.mjs';
 import {DriveVault,requestGoogleToken,AuthRequired} from './drive-vault.mjs';
 import {SyncEngine} from './archive-sync.mjs';
@@ -12,7 +12,11 @@ const card=(...children)=>{const d=el('div','','archive-card');d.append(...child
 const cap=t=>el('p',t,'archive-caption');
 let store,selectedFamily='',selectedPeriod='',working=null,dirty=false,busy=false,saveTimer=null,idleTask=null,statusText='',statusDot='🟠',urls=[],selectionToken=0;
 const status=el('div','','archive-status');status.setAttribute('role','status');
-const content=el('div');const pendingInfo=el('div','','archive-caption');
+const content=el('div');const areaBar=el('section','','area-workspace');areaBar.id='area-workspace';areaBar.hidden=true;panel.after(areaBar);
+const manualComplete=button('確認此區照護已完成',()=>confirmArea(),true);manualComplete.id='area-manual-complete';manualComplete.hidden=true;completeBtn.before(manualComplete);
+let areaRows=[];
+const areaLabels=['飲食','飲水','排泄','健康','互動','環境'];
+const pendingInfo=el('div','','archive-caption');
 const conflictPanel=el('div');conflictPanel.id='archive-conflicts';let conflictErrors=[],conflictUrls=[];
 const cloudPanel=el('div','','archive-card'),cloudStatus=el('div','🟠 雲端尚未連接','archive-status'),cloudActions=el('div','','archive-line');
 cloudStatus.setAttribute('role','status');
@@ -147,11 +151,11 @@ function sealed(){return !!E.context()&&working?.id===E.context().id&&completedR
 let setupHasCare=false;
 function workspaceMode(){return E.context()?(sealed()?'sealed':'edit'):(setupHasCare?'edit':'setup');}
 function assertSetup(){if(E.context())throw Error('本次照護已綁定家庭與週期；請先保存並切換家庭');}
-function updateButtons(){completeBtn.disabled=!store||busy||!E.context()||sealed();nextBtn.disabled=!store||busy;nextBtn.hidden=!E.context()&&!setupHasCare;content.querySelectorAll('button').forEach(b=>b.disabled=busy);updateCloudButtons();}
+function updateButtons(){completeBtn.disabled=!store||busy||!E.context()||sealed();nextBtn.disabled=!store||busy;nextBtn.hidden=!E.context()&&!setupHasCare;content.querySelectorAll('button').forEach(b=>b.disabled=busy);areaBar.querySelectorAll('button').forEach(b=>b.disabled=busy||b.dataset.missing==='true');manualComplete.disabled=busy||!E.context()||sealed();updateCloudButtons();}
 function displayError(e){const t='未完成：'+(e?.message||e)+'；現有本機資料保留';setStatus(t,'🔴');notify(t,true);}
-function nameLocks(){const c=E.context();document.getElementById('i-h').readOnly=!!c;document.getElementById('i-pets').readOnly=!!c;E.setWorkspaceMode(workspaceMode());}
+function nameLocks(){const c=E.context();completeBtn.textContent=c?.outingId?'完成此區・輸出三頁':'完成本次照護・本機歸檔';manualComplete.hidden=!c?.outingId||sealed();document.getElementById('i-h').readOnly=!!c;document.getElementById('i-pets').readOnly=!!c;E.setWorkspaceMode(workspaceMode());}
 function activeNames(f){return f.pets.filter(p=>p.active).map(p=>p.name);}
-function contextFor(v){return {id:v.id,familyId:v.familyId,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel};}
+function contextFor(v){return visitContext(v);}
 function emptyDraft(f=null,v=null){return {schema:75,fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-report-name':'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[{count:'',tags:{}}],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
 function identityMatches(f,d=E.capture()){return d.fields['i-h'].trim()===f.name&&d.fields['i-pets'].trim()===activeNames(f).join('、');}
 async function unassignedHasCareData(){
@@ -172,7 +176,7 @@ async function prefillFamily(f){
 function formatMB(n){return n<1000000?(n/1000).toFixed(1)+' KB':(n/1000000).toFixed(1)+' MB';}
 function visitBytes(v){const text=new Blob([JSON.stringify(v.draft||{})]).size,photos=Object.values(v.photos||{}).reduce((n,s)=>n+(typeof s==='string'?s.length:0),0),reports=Object.values(v.reports||{}).reduce((n,b)=>n+(b?.size||0),0);return {text,photos,reports};}
 async function refreshPending(){const q=await store.queued(),rows=await store.visitIndex(),ready=new Set(rows.filter(v=>v.status==='completed'&&v.renderState==='ready').map(v=>v.id)),count=q.filter(v=>ready.has(v.id)).length,unfinished=q.length-count;pendingInfo.textContent=count?count+' 趟已完成日誌待備份（本機已存）':'沒有待備份的已完成日誌';if(unfinished)pendingInfo.textContent+='；'+unfinished+' 趟未完成或待輸出，暫存在本機。';if(!vault?.connected())pendingInfo.textContent+='；Drive 尚未連接。';}
-function schedule(){lastInteraction=Date.now();scheduleCloud();dirty=true;clearTimeout(saveTimer);if(completedReady()&&E.context()?.id===working.id){setStatus('已完成日誌有尚未確認的更動；原成品保留','🔴');return;}setStatus('照護內容已變更・本機暫存中');if(E.context())saveTimer=setTimeout(()=>{if(busy||E.busy()){schedule();return;}idleTask=saveCurrent(false,false).catch(displayError).finally(()=>idleTask=null);},1800);}
+function schedule(){refreshAreaBar();lastInteraction=Date.now();scheduleCloud();dirty=true;clearTimeout(saveTimer);if(completedReady()&&E.context()?.id===working.id){setStatus('已完成日誌有尚未確認的更動；原成品保留','🔴');return;}setStatus('照護內容已變更・本機暫存中');if(E.context())saveTimer=setTimeout(()=>{if(busy||E.busy()){schedule();return;}idleTask=saveCurrent(false,false).then(async saved=>{if(saved?.outingId&&completedReady(saved)&&!dirty){nameLocks();await render();}}).catch(displayError).finally(()=>idleTask=null);},1800);}
 function cleanComparable(value){
  if(Array.isArray(value))return value.map(cleanComparable);
  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).filter(k=>!['petRefs','otherPetRefs','vomitPetRefs','notePetRefs'].includes(k)).sort().map(k=>[k,cleanComparable(value[k])]));
@@ -186,9 +190,9 @@ function comparableDraft(draft){
  return cleanComparable(d);
 }
 function sameSnapshot(draft,photos,existing){return !!existing&&JSON.stringify(comparableDraft(draft))===JSON.stringify(comparableDraft(existing.draft))&&JSON.stringify(cleanComparable(photos))===JSON.stringify(cleanComparable(existing.photos));}
-async function saveCurrent(complete=false,force=false){
+async function saveCurrent(complete=false,force=false,manual=false){
  const ctx=E.context();if(!ctx)return null;
- if(!dirty&&!force&&!complete&&working)return working;
+ if(!dirty&&!force&&!complete&&!manual&&working)return working;
  await E.settle();
  const startRev=E.revision(),snapshotDraft=E.capture(),photos=await E.photos();
  if(E.revision()!==startRev&&!complete){schedule();return working;}
@@ -197,20 +201,21 @@ async function saveCurrent(complete=false,force=false){
  const existing=await store.get('visits',ctx.id);
  if(existing&&working&&existing.revision!==working.revision)throw Error('另一個視窗已修改此趟次，請勿覆蓋');
  if(!existing&&(!working||working.id!==ctx.id))throw Error('找不到工作中的趟次');
- const visit=existing||working;verifyParents(visit,f,p);
+ const visit=existing||working;verifyParents(visit,f,p);if(!sameVisitIdentity(visit,ctx))throw Error('工作區歸屬不一致，拒絕保存');
  if(E.revision()!==startRev){if(complete)throw Error('保存期間內容已變更，請重試');schedule();return working;}
  const unchanged=sameSnapshot(snapshotDraft,photos,existing);
  const newlyRendered=Object.keys(E.reports()).some(n=>!(existing?.reports?.[n] instanceof Blob));
- if(unchanged&&(completedReady(existing)||(!complete&&!newlyRendered))){working=existing;dirty=false;E.restoreReports(existing.reports);return existing;}
+ if(unchanged&&(completedReady(existing)||(!complete&&!manual&&!newlyRendered))){working=existing;dirty=false;E.restoreReports(existing.reports);return existing;}
  if(completedReady(existing)&&!complete)throw Error('已完成日誌有未確認修改；請先確認更正或保留原成品');
  let reports=E.reports();
  // Completed visits with changed content become pending-render, not falsely current.
  if(complete)reports=await E.renderAll();
  if(completedReady(existing)&&!reportReady(reports))throw Error('更正後的三頁尚未完整生成，原已歸檔成品保留');
  if(E.revision()!==startRev){if(complete)throw Error('生成期間內容已改變，請重試');schedule();return working;}
- const saved=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:snapshotDraft,photos,reports,complete}));
+ const saved=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:snapshotDraft,photos,reports,complete:complete||manual,...(ctx.outingId?{blockProgress:E.progress()}: {})}));
  working=saved;dirty=E.revision()!==startRev;
  if(dirty)schedule();else setStatus(saved.renderState==='pending-render'?'已本機歸檔・高清圖待補產生':saved.status==='completed'?'本機已歸檔':'本機草稿已保存');
+ if(saved.outingId){areaRows=areaRows.map(v=>v.id===saved.id?{...saved,photos:undefined,reports:undefined}:v);refreshAreaBar();}
  await refreshPending();scheduleCloud();return saved;
 }
 async function run(fn){
@@ -218,7 +223,7 @@ async function run(fn){
  busy=true;clearTimeout(saveTimer);updateButtons();
  try{if(idleTask)await idleTask;E.freeze(true);await fn();}
  catch(e){displayError(e);}
- finally{E.freeze(false);busy=false;nameLocks();updateButtons();if(dirty&&E.context())schedule();scheduleCloud();}
+ finally{E.freeze(false);busy=false;nameLocks();updateButtons();if(dirty&&E.context())schedule();refreshAreaBar();scheduleCloud();}
 }
 async function preserveBeforeSwitch(){
  if(E.context()){const saved=await saveCurrent(false,true);if(!saved||saved.id!==E.context().id)throw Error('尚未確認本次照護已保存');return saved;}
@@ -230,14 +235,60 @@ async function confirmLeave(nextText){
  if(!v)throw Error('找不到目前照護紀錄');
  const identity=v.draft?.fields?.['i-h']||'目前家庭';
  if(completedReady(v)&&dirty)throw Error('已完成日誌有未確認的更動，請先確認更正或保留原成品');
- const state=completedReady(v)?'已完成並歸檔':'尚未完成，將保存為本機暫存';
+ const state=completedReady(v)?'已完成並歸檔':v.outingId&&careComplete(v)?'此區照護已完成，成品待補，本機資料保留':'尚未完成，將保存為本機暫存';
  const backup=v.syncState==='synced'&&!dirty?'已同步雲端':'本機保存後仍可繼續備份，不必等待同步';
- return confirm(identity+'｜'+v.date+' '+v.visitLabel+'\n'+state+'；'+backup+'。\n確定保存這一趟、清空工作區並'+nextText+'？');
+ return confirm(identity+'｜'+v.date+' '+v.visitLabel+(v.areaName?'・'+v.areaName:'')+'\n'+state+'；'+backup+'。\n確定保存這一趟、清空工作區並'+nextText+'？');
 }
 async function restoreCompleted(){
  const ctx=E.context(),v=ctx&&await store.get('visits',ctx.id);
  if(!completedReady(v)||!confirm('確定放棄尚未確認的更動，恢復原本已歸檔日誌？'))return;
  await E.replace(v.draft,v.photos||{},v.reports);working=v;dirty=false;await render();notify('✓ 原成品已保留');
+}
+function refreshAreaBar(){
+ const ctx=E.context();areaBar.hidden=!ctx?.outingId;
+ if(!ctx?.outingId){areaBar.replaceChildren();return;}
+ const previousScroll=areaBar.querySelector('.area-tabs')?.scrollLeft||0;
+ const rows=areaRows.filter(v=>sameOuting(v,ctx)),byArea=new Map(rows.map(v=>[v.areaId,v]));
+ const current=working?.id===ctx.id?working:null;
+ const states=E.progress(),activeDone=!!current&&(current.status==='completed'||reportReady(E.reports()));
+ const finished=ctx.outingAreas.filter(a=>a.id===ctx.areaId?activeDone:careComplete(byArea.get(a.id)||{})).length;
+ const heading=el('div','','area-header');heading.append(el('strong','本次區域照護'),el('span','已完成 '+finished+' / '+ctx.outingAreas.length+' 區'));
+ const tabs=el('div','','area-tabs');
+ for(const a of ctx.outingAreas){
+  const v=byArea.get(a.id),active=a.id===ctx.areaId,done=active?activeDone:!!v&&careComplete(v);
+  const b=el('button','','area-tab');b.type='button';b.dataset.areaId=a.id;b.dataset.missing=String(!v&&!active);b.disabled=busy||(!v&&!active);
+  b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',a.name+(done?'，照護已完成':'，照護未完成'));
+  b.append(el('span',a.name+(done?' ✓':'')+(v||active?'':'・待還原'),'area-tab-name'));
+  const strip=el('span','','area-strip');
+  const progress=active&&!(sealed()&&current?.archiveMode==='report-only')?states:(v?.blockProgress||Array(6).fill('pending'));
+  areaLabels.forEach((label,i)=>{const block=el('span','','area-segment');block.dataset.state=progress[i]||'pending';block.title=label+'：'+({pending:'尚未記錄',editing:'編輯中',rendered:'已輸出'}[block.dataset.state]);strip.append(block);});
+  b.append(strip);if(!active&&v)b.onclick=()=>run(()=>switchArea(v));tabs.append(b);
+ }
+ const note=el('div',ctx.areaName+'｜'+(activeDone?'照護已完成'+(reportReady(E.reports())?'・三頁已輸出':'・成品可稍後補輸出'):'照護進行中'),'area-note');
+ areaBar.replaceChildren(heading,tabs,note);tabs.scrollLeft=previousScroll;
+ manualComplete.hidden=activeDone||sealed();manualComplete.disabled=busy;
+}
+async function switchArea(target){
+ const ctx=E.context();if(!ctx?.outingId||!sameOuting(ctx,target)||target.id===ctx.id)throw Error('只能切換本次到府的區域');
+ const saved=await preserveBeforeSwitch();if(!saved||!sameVisitIdentity(saved,ctx))throw Error('目前區域未安全保存');
+ const latest=await store.get('visits',target.id);if(!latest||!sameVisitIdentity(latest,target)||!sameOuting(ctx,latest))throw Error('找不到正確區域紀錄');
+ const d=structuredClone(latest.draft);d.archiveContext=contextFor(latest);
+ await E.replace(d,latest.photos||{},latest.reports||{});working=latest;dirty=false;nameLocks();await render();E.jump('food');notify('✓ 已切換至 '+latest.areaName);
+}
+async function confirmArea(){
+ const ctx=E.context();if(!ctx?.outingId||sealed())return;
+ if(!confirm('確認「'+ctx.areaName+'」已完成本次照護？不必填滿所有區塊，成品可稍後補輸出。'))return;
+ const saved=await saveCurrent(false,true,true);if(!saved||saved.id!==ctx.id||!careComplete(saved))throw Error('區域尚未安全保存');
+ await render();notify('✓ '+ctx.areaName+' 照護已確認完成');
+}
+async function startOuting(f,p,date,label){
+ if(E.context()){
+  const ctx=E.context();if(ctx.familyId!==f.id||ctx.periodId!==p.id)throw Error('不能跨家庭建立趟次');
+  if(!await confirmLeave('開始下一趟'))return;await preserveBeforeSwitch();
+ }else if(await unassignedHasCareData()||((await unassignedHasData())&&!identityMatches(f)))throw Error('目前有未歸屬暫存，請先使用單區模式歸檔，避免混入多區');
+ const zones=newOuting(f.id,p.id,date,label,f.areas);
+ const rows=await store.saveOuting(zones.map(v=>buildSnapshot({visit:v,family:f,period:p,draft:emptyDraft(f,v),blockProgress:Array(6).fill('pending')})));
+ const first=rows[0];await E.replace(first.draft,{},{});working=first;dirty=false;selectedFamily=f.id;selectedPeriod=p.id;nameLocks();await render();E.jump('food');notify('✓ 已建立 '+rows.length+' 個區域，可自由切換');
 }
 async function startVisit(f,p,date,label,adopt){
  const visit=newVisit(f.id,p.id,date,label);verifyParents(visit,f,p);
@@ -259,11 +310,11 @@ async function startVisit(f,p,date,label,adopt){
  await E.replace(d,{},{});dirty=false;selectedFamily=f.id;selectedPeriod=p.id;nameLocks();await render();setStatus('新趟次已建立・本機草稿已保存');notify('✓ 本次照護已建立，可以開始填寫');E.jump('food');
 }
 async function openVisit(v){
- if(v.archiveMode==='report-only'&&v.status==='completed'&&v.renderState==='ready')throw Error('此日誌已封存，請直接查閱高清圖，不需重新渲染');
+ if(!v.outingId&&v.archiveMode==='report-only'&&v.status==='completed'&&v.renderState==='ready')throw Error('此日誌已封存，請直接查閱高清圖，不需重新渲染');
  if(E.context()?.id===v.id){E.jump('basic');return;}
  if(E.context())throw Error('請先保存目前趟次，再開啟其他照護紀錄');
  await preserveBeforeSwitch();
- const latest=await store.get('visits',v.id);if(!latest||latest.familyId!==v.familyId||latest.periodId!==v.periodId)throw Error('找不到正確趟次');
+ const latest=await store.get('visits',v.id);if(!latest||!sameVisitIdentity(latest,v))throw Error('找不到正確趟次');
  const d=structuredClone(latest.draft);d.archiveContext=contextFor(latest);
  await E.replace(d,latest.photos,latest.reports);working=latest;dirty=false;selectedFamily=v.familyId;selectedPeriod=v.periodId;nameLocks();await render();setStatus(latest.status==='completed'?'已開啟歷史紀錄，可修改後重新完成':'已開啟本機草稿');
 }
@@ -288,17 +339,17 @@ function renderReports(v,container){
    const blob=v.reports?.[n];if(!(blob instanceof Blob)){container.append(cap('第 '+n+' 頁尚未產生'));continue;}
    const url=URL.createObjectURL(blob);urls.push(url);const details=el('details');details.append(el('summary','第 '+n+' 頁高清日誌・'+formatMB(blob.size)));
    const image=el('img','','archive-report');image.loading='lazy';image.src=url;image.alt='第 '+n+' 頁照護日誌';
-   const a=el('a','下載高清圖');a.href=url;a.download='[ㄌㄌ照護]_'+v.date+'_0'+n+'.jpg';details.append(image,a);container.append(details);
+   const a=el('a','下載高清圖');a.href=url;a.download='[ㄌㄌ照護]_'+v.date+(v.areaName?'_'+v.areaName:'')+'_0'+n+'.jpg';details.append(image,a);container.append(details);
  }
 }
 function summaryBox(p,visits){
- const sum=summarize(p,visits),box=card(el('strong','照護週期總覽'),cap('已完成 '+sum.completed+(p.expectedVisits?' / '+p.expectedVisits:'')+' 趟・已記錄便便 '+(sum.stoolCount===null?'—':sum.stoolCount+' 份')+'・醫囑 '+sum.medicalVisits+' 趟'));
- if(sum.stoolIncompleteVisits)box.append(cap(sum.stoolIncompleteVisits+' 趟便便數量未填或未完整，不視為零。'));
- if(sum.followUp.length){box.append(el('strong','⚑ 後續持續留意'));sum.followUp.forEach(f=>box.append(el('div',f.date+(f.visitLabel?' '+f.visitLabel:'')+'　'+f.reason,'archive-flag')));}
+ const unit=visits.some(v=>v.outingId)?' 份日誌':' 趟';const sum=summarize(p,visits),box=card(el('strong','照護週期總覽'),cap('已完成 '+sum.completed+(p.expectedVisits?' / '+p.expectedVisits:'')+' 趟・已記錄便便 '+(sum.stoolCount===null?'—':sum.stoolCount+' 份')+'・醫囑 '+sum.medicalVisits+unit));
+ if(sum.stoolIncompleteVisits)box.append(cap(sum.stoolIncompleteVisits+unit+' 便便數量未填或未完整，不視為零。'));
+ if(sum.followUp.length){box.append(el('strong','⚑ 後續持續留意'));sum.followUp.forEach(f=>box.append(el('div',f.date+(f.visitLabel?' '+f.visitLabel:'')+(f.areaName?'・'+f.areaName:'')+'　'+f.reason,'archive-flag')));}
  if(sum.zeroStreak>1)box.append(el('div','最近 '+sum.zeroStreak+' 趟已明確記錄未觀察到便便。','archive-flag'));
  for(const row of sum.rows){
    const stool=row.stool.count===null?'未記錄':row.stool.zero?'未觀察到便便':row.stool.count+' 份'+(!row.stool.complete?'（部分紀錄）':'');
-   const d=card(el('strong',row.date+' '+row.visitLabel),cap('便便：'+stool),cap('醫囑：'+(row.medical.map(m=>m.label+(m.pets.length?'（'+m.pets.map(x=>typeof x==='string'?x:x.name).join('、')+'）':'')).join('、')||'未記錄')));
+   const d=card(el('strong',row.date+' '+row.visitLabel+(row.areaName?'・'+row.areaName:'')),cap('便便：'+stool),cap('醫囑：'+(row.medical.map(m=>m.label+(m.pets.length?'（'+m.pets.map(x=>typeof x==='string'?x:x.name).join('、')+'）':'')).join('、')||'未記錄')));
    const obs=[...row.observations.map(o=>o.choice),...row.body.map(o=>o.label),...(row.vomit==='有'?['嘔吐']:[])];if(obs.length)d.append(cap('健康：'+[...new Set(obs)].join('、')));if(row.note)d.append(cap(row.note));box.append(d);
  }
  return box;
@@ -411,10 +462,11 @@ async function render(){
  const rename=input('text','archive-rename','家庭名稱',f.name),names=input('text','archive-roster','毛寶名單（頓號分隔）',activeNames(f).join('、'));
  const renamePet=el('select');renamePet.append(new Option('指定既有毛寶改名（選填）',''));f.pets.filter(p=>p.active).forEach(p=>renamePet.append(new Option(p.name,p.id)));
  const newPetName=input('text','archive-pet-rename','新名稱（選填）');
- edit.append(rename,names,renamePet,newPetName,button('更新家庭資料',async()=>{
+ const areaNames=input('text','archive-area-names','多區域名稱（頓號分隔，選填）',(f.areas||[]).map(a=>a.name).join('、'));
+ edit.append(rename,names,renamePet,newPetName,cap('多區域照護可在此設定區域名稱（至少兩區）；留白維持一般單區。'),areaNames,button('更新家庭資料',async()=>{
    assertSetup();let renames={};let desired=namesFromText(names.value);
    if(renamePet.value){const old=f.pets.find(x=>x.id===renamePet.value);if(!newPetName.value.trim())throw Error('請輸入新的毛寶名稱');renames[old.id]=newPetName.value.trim();desired=desired.map(n=>n===old.name?renames[old.id]:n);}
-   const next=editFamily(f,{name:rename.value,petNames:desired,renames});await store.saveFamily(next);await prefillFamily(next);await render();
+   const next=editFamily(f,{name:rename.value,petNames:desired,renames});const areaList=areaNames.value.split(/[、,，\n]/).map(s=>s.trim()).filter(Boolean);if(areaList.length)next.areas=makeAreas(areaList,f.areas||[]);else delete next.areas;await store.saveFamily(next);await prefillFamily(next);await render();
  }));edit.hidden=!!ctx;content.append(edit);
  const periods=(await store.list('periods')).filter(p=>p.familyId===f.id).sort((a,b)=>b.start.localeCompare(a.start));
  if(token!==selectionToken)return;
@@ -427,7 +479,7 @@ async function render(){
  if(p){const toggle=el('button','更換／新增','archive-button');toggle.type='button';toggle.hidden=!!ctx;toggle.onclick=()=>{if(!E.context())periodPicker.hidden=!periodPicker.hidden;};content.append(stepCard('照護週期',periodTitle(p),periodDetail(p),toggle));}
  else{periodPicker.className='archive-card';periodPicker.prepend(el('strong','選擇照護週期'));if(!periods.length)pNew.open=true;}
  content.append(periodPicker);if(!p){await refreshPending();return;}
- const visits=await store.visitsFor(f.id,p.id);if(token!==selectionToken)return;
+ const visits=await store.visitsFor(f.id,p.id);if(token!==selectionToken)return;areaRows=visits;refreshAreaBar();
  const date=p.serviceDates?el('select'):input('date','archive-visit-date','照護日期',defaultVisitDate(p));
  if(p.serviceDates){date.id='archive-visit-date';date.setAttribute('aria-label','照護日期');date.append(new Option('選擇服務日期',''));for(const d of p.serviceDates)date.append(new Option(d,d));date.value=defaultVisitDate(p);}
  else{date.min=p.start;date.max=p.end;}
@@ -439,28 +491,31 @@ async function render(){
  label.onchange=()=>{manualLabel=true;custom.hidden=label.value!=='自訂';if(!custom.hidden)custom.focus();};
  date.onchange=()=>{if(!manualLabel)label.value=suggestedVisitLabel(date.value);};
  const startCard=card(el('strong','開始本次照護'),cap('本次到府的日期與早／中／晚（同日多趟可區分）'),line(date,label),custom);
+ const multi=el('input');multi.type='checkbox';multi.id='archive-multi-area';multi.checked=!!f.areas;const multiLabel=el('label','本次使用多區域照護','archive-adopt-label');multiLabel.prepend(multi);if(f.areas)startCard.append(multiLabel,cap(f.areas.map(a=>a.name).join('、')));
  const adopt=el('input');adopt.type='checkbox';adopt.id='archive-adopt';const adoptLabel=el('label','將已填照護資料（含照片）帶入本次','archive-adopt-label');adoptLabel.prepend(adopt);
  if(!ctx&&(await unassignedHasCareData()||((await unassignedHasData())&&!identityMatches(f))))startCard.append(cap('偵測到尚未歸檔的填寫內容，請確認是否屬於本次照護。'),adoptLabel);
- startCard.append(button('建立新趟次',async()=>{if(!date.value||!periodAllowsDate(p,date.value))throw Error('請選擇本次服務日期');const visitLabel=label.value==='自訂'?custom.value.trim():label.value;if(visits.some(v=>v.date===date.value&&v.visitLabel===visitLabel)&&!confirm('同一天已有相同趟次，確定新增另一趟？'))return;await startVisit(f,p,date.value,visitLabel,adopt.checked);},true));
- const completed=visits.filter(v=>v.status==='completed').length;
+ startCard.append(button('建立新趟次',async()=>{if(!date.value||!periodAllowsDate(p,date.value))throw Error('請選擇本次服務日期');const visitLabel=label.value==='自訂'?custom.value.trim():label.value;if(visits.some(v=>v.date===date.value&&v.visitLabel===visitLabel)&&!confirm('同一天已有相同趟次，確定新增另一趟？'))return;if(f.areas&&multi.checked)await startOuting(f,p,date.value,visitLabel);else await startVisit(f,p,date.value,visitLabel,adopt.checked);},true));
+ const totals=outingProgress(visits),completed=totals.completed;
  const activeVisit=ctx?.familyId===f.id&&ctx?.periodId===p.id?visits.find(v=>v.id===ctx.id):null;
  const overview=card(el('strong','照護進度 '+completed+(p.expectedVisits?' / '+p.expectedVisits:'')+' 趟'));
- if(activeVisit){const done=sealed(),currentSync=cap(visitSyncLabel(activeVisit));currentSync.dataset.syncVisit=activeVisit.id;overview.append(cap(activeVisit.date+' '+activeVisit.visitLabel+'｜'+(done?'本次已完成・已鎖定':activeVisit.status==='completed'?'待確認成品':'照護進行中')),currentSync);
+ if(activeVisit){const done=sealed(),group=totals.groups.find(g=>g.key===(activeVisit.outingId||activeVisit.id)),allDone=group?.completed===group?.expected,currentSync=cap(visitSyncLabel(activeVisit));currentSync.dataset.syncVisit=activeVisit.id;overview.append(cap(activeVisit.date+' '+activeVisit.visitLabel+(activeVisit.areaName?'・'+activeVisit.areaName:'')+'｜'+(done?(activeVisit.outingId?'此區已完成・已鎖定':'本次已完成・已鎖定'):activeVisit.status==='completed'?(activeVisit.outingId?'此區已確認・成品待補':'待確認成品'):'照護進行中')),currentSync);
+ if(activeVisit.outingId)overview.append(cap('區域照護 '+group.completed+' / '+group.expected+' 區・三頁輸出 '+group.outputReady+' / '+group.expected+' 區'));
  if(done){
   overview.append(cap('本次日誌已歸檔，可以查看或下載。App 無法確認你是否已透過 LINE 傳送給家長。'));
-  overview.append(button('開始下一趟照護',async()=>{startCard.hidden=!startCard.hidden;if(!startCard.hidden){date.value=defaultVisitDate(p);if(!manualLabel)label.value=suggestedVisitLabel(date.value);startCard.scrollIntoView({block:'nearest',behavior:'smooth'});}},true),line(button('查看本次日誌',async()=>{const latest=await store.get('visits',activeVisit.id);const viewer=el('div');overview.querySelector('[data-current-report]')?.remove();viewer.dataset.currentReport='true';renderReports(latest,viewer);overview.append(viewer);}),button('保存並切換家庭',next)));
+  if(!activeVisit.outingId||allDone)overview.append(button('開始下一趟照護',async()=>{startCard.hidden=!startCard.hidden;if(!startCard.hidden){date.value=defaultVisitDate(p);if(!manualLabel)label.value=suggestedVisitLabel(date.value);startCard.scrollIntoView({block:'nearest',behavior:'smooth'});}},true));overview.append(line(button('查看本次日誌',async()=>{const latest=await store.get('visits',activeVisit.id);const viewer=el('div');overview.querySelector('[data-current-report]')?.remove();viewer.dataset.currentReport='true';renderReports(latest,viewer);overview.append(viewer);}),button('保存並切換家庭',next)));
  }else{
   overview.append(button('繼續本次照護',async()=>E.jump('food'),true),button('保存並切換家庭',next));
+  if(activeVisit.outingId&&careComplete(activeVisit)&&allDone)overview.append(button('開始下一趟照護',async()=>{startCard.hidden=!startCard.hidden;},true));
   if(completedReady()&&dirty)overview.append(cap('舊版留下尚未確認的更動，原成品仍保留。'),button('保留原成品・放棄未確認更動',restoreCompleted));
  }
  startCard.hidden=true;
  }else{startCard.hidden=false;}
  content.append(overview,startCard);
  const details=el('details');details.id='archive-summary';details.append(el('summary','週期健康與排泄統計'),summaryBox(p,visits));
- const list=el('details');list.id='archive-visit-list';list.append(el('summary','照護紀錄（'+visits.length+' 趟）'));
+ const list=el('details');list.id='archive-visit-list';list.append(el('summary','照護紀錄（'+totals.started+' 趟'+(visits.some(v=>v.outingId)?'・'+visits.length+' 份日誌':'')+'）'));
  for(const v of visits.sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))){
-   const d=card(el('strong',v.date+' '+v.visitLabel),cap((v.status==='completed'?'已完成':'尚未完成')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
-   const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');const actions=line();if((v.status!=='completed'||v.renderState!=='ready')&&(!ctx||ctx.id===v.id))actions.append(button('繼續照護',()=>openVisit(v)));actions.append(button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);}));d.append(actions,viewer);list.append(d);
+   const d=card(el('strong',v.date+' '+v.visitLabel+(v.areaName?'・'+v.areaName:'')),cap((careComplete(v)?'已完成':'尚未完成')+'・'+(v.renderState==='ready'?'高清圖備妥':v.renderState==='pending-render'?'高清圖待生成':'尚未輸出')));
+   const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);const viewer=el('div');const actions=line();if((v.outingId||v.status!=='completed'||v.renderState!=='ready')&&(!ctx||ctx.id===v.id))actions.append(button('繼續照護',()=>openVisit(v)));actions.append(button('查閱高清圖',async()=>{const latest=await store.get('visits',v.id);viewer.replaceChildren();const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);}));d.append(actions,viewer);list.append(d);
  }
  content.append(list,details);await refreshPending();
 }
@@ -471,7 +526,7 @@ async function init(){
    if(!acquired){E.freeze(true);throw Error('另一個日誌視窗正在使用工作區，請關閉另一個視窗後重新開啟');}
  }
  store=await openArchive();vault=new DriveVault(store,{mode:VAULT_MODE});engine=new SyncEngine(store,vault);panel.replaceChildren(el('div','照護工作台','editor-title'),status,cloudDetails,content);if(!CLIENT_ID)cloudLabel('雲端備份尚未啟用');else cloudLabel('尚未連接 Google Drive・本機紀錄保留');updateCloudButtons();
- const ctx=E.context();if(ctx){working=await store.get('visits',ctx.id);if(!working||working.familyId!==ctx.familyId||working.periodId!==ctx.periodId)throw Error('目前暫存的歸檔識別碼無法確認，請保留畫面');selectedFamily=ctx.familyId;selectedPeriod=ctx.periodId;dirty=!sameSnapshot(E.capture(),await E.photos(),working);if(!dirty)E.restoreReports(working.reports);}
+ const ctx=E.context();if(ctx){working=await store.get('visits',ctx.id);if(!working||!sameVisitIdentity(working,ctx))throw Error('目前暫存的歸檔識別碼無法確認，請保留畫面');selectedFamily=ctx.familyId;selectedPeriod=ctx.periodId;dirty=!sameSnapshot(E.capture(),await E.photos(),working);if(!dirty)E.restoreReports(working.reports);}
  if(!ctx){const families=await store.list('families'),matches=families.filter(f=>identityMatches(f));if(matches.length===1)selectedFamily=matches[0].id;}
  E.onEdit(schedule);window.liliArchive={next:()=>run(next),store,
   async prepareUpdate(){
