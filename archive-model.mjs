@@ -124,6 +124,26 @@ export function attachPetIds(draft,family,previousDraft=null){
  const h=result.health;if(h){for(const k of ['observations','medical','body'])for(const item of h[k]||[]){const previous=(prior[k]||[]).filter(o=>o.key===item.key&&o.label===item.label);const refs=previous.flatMap(o=>o.petRefs||[]);item.petRefs=map(item.pets,[...new Map(refs.map(r=>[r.name+'|'+r.petId,r])).values()]);}h.otherPetRefs=map(h.otherPets,prior.otherPetRefs);h.vomitPetRefs=map(h.vomitPets,prior.vomitPetRefs);h.notePetRefs=map(h.notePets,prior.notePetRefs);}
  return result;
 }
+// Preserve saved follow-up reasons; route only when supported by their original source.
+const stoolFollowMap={'偏乾':'便便偏乾','稍軟':'軟便','軟便':'軟便','糊狀':'糊狀便便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
+const namedReason=(names,reason)=>(Array.isArray(names)&&names.length?names.join('、')+'：':'')+reason;
+export function historyFollowReasons(draft={}){
+ const h=draft.health||{},health=new Set(),stool=new Set();
+ for(const o of h.observations||[])if(o.follow&&o.choice)health.add(namedReason(o.pets,o.choice));
+ for(const o of h.body||[])if(o.label)health.add(namedReason(o.pets,o.label));
+ if(h.vomit==='有')health.add(namedReason(h.vomitPets,'嘔吐'));
+ if(h.manualFollow)health.add('手動標記持續留意');
+ for(const g of draft.stoolGroups||[]){
+  if(g.valid!==false&&/^\d+$/.test(String(g.count??''))&&Number(g.count)===0)continue;
+  for(const st of (g.states?.length?g.states:[{tags:g.tags||{}}]))for(const tag of Object.values(st.tags||{}))if(stoolFollowMap[tag])stool.add(stoolFollowMap[tag]);
+ }
+ const raw=[...new Set((draft.followReasons||[]).filter(x=>typeof x==='string'&&x.trim()))],excretion=[],unclassified=[];
+ for(const reason of raw){
+  if(stool.has(reason)||(!health.has(reason)&&['便便偏乾','糊狀便便','便便色澤異常','便便份量偏少'].includes(reason)))excretion.push(reason);
+  else if(!health.has(reason))unclassified.push(reason);
+ }
+ return {excretion,unclassified};
+}
 // Family-local, read-only projection: never infer a historical pet ID from a current name.
 export function healthHistory(family,visits,{periodId=null}={}){
  const pets=(family.pets||[]).map(p=>({petId:p.id,name:p.name,active:p.active,rows:[]}));
@@ -132,18 +152,19 @@ export function healthHistory(family,visits,{periodId=null}={}){
   .sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))||a.id.localeCompare(b.id));
  let recordedJournals=0;
  for(const v of scope){
-  const h=v.draft?.health||{},items=[];
+  const h=v.draft?.health||{},items=[],flags=historyFollowReasons(v.draft);
   const add=(kind,key,label,value,note,refs,names,extra={})=>items.push({kind,key,label,value:String(value??''),note:String(note??''),refs:Array.isArray(refs)?refs:[],names:Array.isArray(names)?names:[],...extra});
   const obs=Array.isArray(h.observations)?h.observations:[];
   for(const o of obs)if(o.choice||o.phrase)add('observation',o.key,o.label||o.key,o.choice,o.phrase,o.petRefs,o.pets,{follow:!!o.follow,groupKey:o.groupKey||o.key,unassignedGroup:obs.filter(x=>x.key===o.key).length>1});
   for(const o of h.medical||[])if(o.label)add('medical',o.key,'醫囑執行',o.label,'',o.petRefs,o.pets);
-  for(const o of h.body||[])if(o.label||o.note)add('body',o.key,'身體觀察',o.label,o.note,o.petRefs,o.pets);
+  for(const o of h.body||[])if(o.label||o.note)add('body',o.key,'身體觀察',o.label,o.note,o.petRefs,o.pets,{follow:true});
   if(clean(h.other))add('medical','other','其他醫囑',h.other,'',h.otherPetRefs,h.otherPets);
-  if(clean(h.vomit)||clean(h.vomitNote))add('vomit','vomit','嘔吐觀察',h.vomit,h.vomitNote,h.vomitPetRefs,h.vomitPets);
+  if(clean(h.vomit)||clean(h.vomitNote))add('vomit','vomit','嘔吐觀察',h.vomit,h.vomitNote,h.vomitPetRefs,h.vomitPets,{follow:h.vomit==='有'});
   if(clean(v.draft?.fields?.['i-m']))add('note','note','補充說明',v.draft.fields['i-m'],'',h.notePetRefs,h.notePets);
-  if(h.manualFollow)add('follow','manual','持續留意','手動標記','','',[]);
+  if(h.manualFollow)add('follow','manual','持續留意','手動標記','','',[],{follow:true});
+  for(const reason of flags.unclassified)add('follow','legacy-flag','原紀錄提醒（未分類）',reason,'',[],[],{follow:true,unassignedGroup:true});
   for(const [key,label] of [['energy','原精神活力'],['appetite','原食慾狀態'],['mood','原心情與互動']]){
-   const original=v.draft?.legacyHealth?.[key];if(original!==undefined&&original!==null&&original!=='')add('legacy',key,label,original,'',[],[],{unassignedGroup:true});
+   const original=v.draft?.legacyHealth?.[key]??(!obs.some(o=>o.key===key)?(v.draft?.choices||[]).find(c=>Array.isArray(c)&&c[0]===key)?.[1]:undefined);if(original!==undefined&&original!==null&&original!=='')add('legacy',key,label,original,'',[],[],{unassignedGroup:true});
   }
   if(items.length)recordedJournals++;
   const meta={visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',areaId:v.areaId||null,areaName:v.areaName||'',createdAt:v.createdAt||'',renderState:v.renderState||'',syncState:v.syncState||''};
@@ -171,12 +192,6 @@ export function healthHistory(family,visits,{periodId=null}={}){
  }
  return {pets,shared,unknown,completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
 }
-export function stoolStats(groups=[]){
- const meaningful=groups.filter(g=>String(g.count??'')!==''||clean(g.location)||clean(g.note)||Object.values(g.tags||{}).some(Boolean)||(g.states||[]).some(s=>clean(s.note)||Object.values(s.tags||{}).some(Boolean)));
- const valid=meaningful.filter(g=>g.valid!==false&&/^\d+$/.test(String(g.count??''))&&Number.isSafeInteger(Number(g.count)));
- const count=valid.length?valid.reduce((n,g)=>n+Number(g.count),0):null;
- return {count,complete:meaningful.length>0&&meaningful.length===valid.length,observed:count!==null&&count>0,zero:count===0&&meaningful.length===valid.length};
-}
 // Read-only family-wide excretion history. An area is identified by its stable ID.
 export function excretionHistory(family,visits,{periodId=null}={}){
  const areas=new Map(),roster=new Map((family.areas||[]).map(a=>[a.id,a.name]));
@@ -202,26 +217,15 @@ export function excretionHistory(family,visits,{periodId=null}={}){
    const sizes=[...new Set(choices.filter(c=>Array.isArray(c)&&c[0]==='urine-size-'+i&&typeof c[1]==='string'&&c[1]).map(c=>c[1]))];
    return {number:i,quantity:measure(raw,exact(raw)),sizes};
   }).filter(g=>g.quantity.raw||g.sizes.length);
-  const note=String(fields['i-p']??''),legacy=String(draft.legacyHealth?.toilet??'');
-  const hasData=!!(stool.length||urine.length||clean(note)||clean(legacy));
+  const note=String(fields['i-p']??''),legacy=String(draft.legacyHealth?.toilet??choices.find(c=>Array.isArray(c)&&c[0]==='toilet')?.[1]??''),followReasons=historyFollowReasons(draft).excretion;
+  const hasData=!!(stool.length||urine.length||clean(note)||clean(legacy)||followReasons.length);
   if(hasData)recordedJournals++;
   const key=v.areaId||'single-area';
   if(!areas.has(key))areas.set(key,{key,areaId:v.areaId||null,name:v.areaId?(roster.get(v.areaId)||v.areaName||'原區域'):'一般單區',rows:[]});
-  areas.get(key).rows.push({visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',createdAt:v.createdAt||'',areaName:v.areaName||'',stool,urine,stoolTotal:totals(stool),urineTotal:totals(urine),note,legacy,hasData});
+  areas.get(key).rows.push({visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',createdAt:v.createdAt||'',areaName:v.areaName||'',stool,urine,stoolTotal:totals(stool),urineTotal:totals(urine),note,legacy,followReasons,hasData});
  }
  const rank=new Map((family.areas||[]).map((a,i)=>[a.id,i]));
  return {areas:[...areas.values()].sort((a,b)=>(rank.get(a.key)??Number.MAX_SAFE_INTEGER)-(rank.get(b.key)??Number.MAX_SAFE_INTEGER)||a.name.localeCompare(b.name,'zh-Hant')||a.key.localeCompare(b.key)),completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
-}
-export function summarize(period,visits){
- const rows=visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id&&careComplete(v)).sort((a,b)=>a.date.localeCompare(b.date)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)).map(v=>{
-   const draft=v.draft||{},stool=stoolStats(draft.stoolGroups||[]),health=draft.health||{},flags=[...new Set((draft.followReasons||[]).filter(Boolean))];
-   const medical=(health.medical||[]).map(m=>({label:m.label,pets:m.petRefs||m.pets||[]}));
-   if(clean(health.other))medical.push({label:health.other,pets:health.otherPetRefs||health.otherPets||[]});
-   return {id:v.id,date:v.date,visitLabel:v.visitLabel,...(v.areaName?{areaName:v.areaName}:{}),stool,medical,observations:health.observations||[],body:health.body||[],flags,vomit:health.vomit||'',note:draft.fields?.['i-m']||'',syncState:v.syncState||'waiting'};
- });
- let zeroStreak=0;for(let i=rows.length-1;i>=0&&!rows[i].areaName&&rows[i].stool.zero;i--)zeroStreak++;
- const countRows=rows.filter(r=>r.stool.count!==null);
- return {periodId:period.id,completed:visits.some(v=>v.outingId)?outingProgress(visits.filter(v=>v.familyId===period.familyId&&v.periodId===period.id)).completed:rows.length,completedJournals:rows.length,expectedVisits:period.expectedVisits,stoolObservedVisits:rows.filter(r=>r.stool.observed).length,stoolCount:countRows.length?countRows.reduce((n,r)=>n+r.stool.count,0):null,stoolIncompleteVisits:rows.filter(r=>!r.stool.complete).length,medicalVisits:rows.filter(r=>r.medical.length).length,zeroStreak,followUp:rows.flatMap(r=>r.flags.map(reason=>({id:r.id,date:r.date,visitLabel:r.visitLabel,...(r.areaName?{areaName:r.areaName}:{}),reason}))),rows};
 }
 export function reportReady(reports){return [1,2,3].every(n=>reports?.[n] instanceof Blob&&reports[n].size>0&&reports[n].type==='image/jpeg');}
 export function buildSnapshot({visit,family,period,draft,photos={},reports={},complete=false,blockProgress,now=new Date()}){
