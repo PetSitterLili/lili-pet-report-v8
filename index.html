@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.28｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.29｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -327,6 +327,48 @@
         .poop-group input.poop-n,.urine-row input[id^="urine-count-"]{width:100%;min-width:0;max-width:none;flex:1;text-align:left}
         .stool-state{margin:8px 0;padding:9px;border:1px solid #DDD3C4;border-radius:10px;background:#FAF7F1}
         .stool-state .stool-state-title{font-size:12px;color:#75634C}
+
+        /* The location strip describes the actual editor context, not the read-only history preview. */
+        #archive-location{position:sticky;top:0;z-index:25;box-sizing:border-box;height:53px;margin:0 0 10px;padding:7px 10px;border:1px solid #c9c1b5;border-left:4px solid #897660;border-radius:10px;background:#f8f5ee;color:#514437;box-shadow:0 3px 10px #65554118;overflow:hidden}
+        #archive-location[hidden]{display:none!important}
+        body:has(#archive-location:not([hidden])) #archive-toast{top:max(59px,calc(env(safe-area-inset-top) + 59px))}
+        #archive-location strong,#archive-location span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px}
+        #archive-location strong{font-size:13px;font-weight:700}
+        #archive-location span{font-size:11px;color:#665c50}
+        #archive-location[data-state="working"]{background:#efe8dc;border-left-color:#94784e}
+        #archive-location[data-state="sealed"],#archive-location[data-state="completed"]{background:#e8eaf2;border-color:#b3b9ce;border-left-color:#687594;color:#414d6a}
+        #archive-location[data-state="sealed"] span,#archive-location[data-state="completed"] span{color:#515d78}
+        #archive-location[data-state="warning"]{background:#f5e5e2;border-color:#c58d80;border-left-color:#a25446;color:#71382f}
+        #archive-panel .archive-step{border-left:4px solid #a38c6d;padding:10px}
+        #archive-panel .archive-step-label{font-weight:700;color:#655440}
+        #archive-panel .archive-scope{border:1px solid #d7ccbd;border-radius:13px;padding:10px;margin:12px 0;background:#f7f3eb}
+        #archive-panel .archive-scope-title{font:inherit;font-size:14px;font-weight:700;color:#5d4b35;margin:0 0 4px}
+        #archive-panel .archive-scope>.archive-caption{font-size:12px;line-height:1.45;color:#655c50;margin:0 0 8px}
+        #archive-panel .archive-scope[data-scope="period-history"]{background:#f0f1f5;border-color:#bfc6d3;border-left:4px solid #75829f}
+        #archive-panel .archive-scope[data-scope="family-history"]{background:#f1edf5;border-color:#c9c1d4;border-left:4px solid #847591}
+        #archive-panel .archive-scope[data-scope="period-history"] .archive-scope-title{color:#43516c}
+        #archive-panel .archive-scope[data-scope="family-history"] .archive-scope-title{color:#625369}
+        #archive-panel .archive-scope .archive-card{background:#fffdf9}
+        #archive-panel .archive-scope details>summary{font-weight:700;padding:5px 0}
+        #archive-panel .archive-scope .archive-history-date{background:#e9ecf3;border-color:#c6cfdf}
+        #archive-panel .archive-scope .archive-history-outing{background:#fff;border-color:#c9cfdb;border-left:3px solid #9aa6bd}
+        #archive-panel .archive-scope .archive-history-record{background:#f8f9fc;border-color:#d8dce6}
+        #archive-panel .archive-incomplete-panel{border-color:#cbb99d}
+        #archive-panel .archive-incomplete-panel .archive-visit-card{border-left:3px solid #b3936a;background:#fff}
+        #archive-panel .archive-state-row{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+        #archive-panel .archive-state-chip{display:inline-block;font-size:11px;line-height:1.4;border:1px solid #d8cfc1;border-radius:6px;padding:3px 6px;color:#66553d;background:#f6f0e6}
+        #archive-panel .archive-state-chip[data-state="complete"]{background:#e5ede7;border-color:#bacfbf;color:#365c43}
+        #archive-panel .archive-state-chip[data-state="output"]{background:#e6eaf5;border-color:#b9c4df;color:#3c507a}
+        #archive-panel .archive-state-chip[data-state="pending"]{background:#efedf0;border-color:#d5cfd8;color:#615769}
+        #archive-panel .archive-remove-action{flex:0 1 auto;color:#89554d;background:#fff;border-color:#d9bdb6;padding:6px 9px}
+        #archive-panel .archive-report-viewer:not(:empty){background:#e9edf6;border:1px solid #adb9d1;border-radius:9px;padding:9px;margin:8px 0;overflow-wrap:anywhere}
+        #archive-panel .archive-report-viewer .archive-viewer-title{font-size:13px;color:#414f6b}
+        #archive-panel .archive-report-viewer .archive-line>.archive-button{flex:0 1 auto;margin-left:auto}
+        #archive-panel .archive-report-viewer a{display:block;text-align:center;text-decoration:none;color:#405577;border:1px solid #b4c1da;border-radius:8px;background:#f7f9ff;padding:8px 6px;margin:5px 0;font-size:13px}
+        @media(max-width:360px){#archive-panel .archive-scope{padding:7px}#archive-panel .archive-history-list,#archive-panel .archive-history-date,#archive-panel .archive-history-outing{padding:5px}#archive-panel .archive-history-record{padding:6px}}
+        .editor-container:has(#archive-location:not([hidden])) .workflow-anchor{scroll-margin-top:65px}
+        .editor-container:has(#archive-location:not([hidden])) .area-workspace{top:53px}
+        .editor-container:has(#archive-location:not([hidden])):has(.area-workspace:not([hidden])) .workflow-anchor{scroll-margin-top:177px}
     </style>
 </head>
 <body data-workspace-mode="setup">
@@ -335,7 +377,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.28</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.29</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -1621,7 +1663,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-33',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-34',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1662,7 +1704,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.28');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.29');}
  }
  function watch(worker){
   if(!worker)return;
