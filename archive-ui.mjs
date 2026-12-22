@@ -358,6 +358,18 @@ async function openVisit(v){
  const d=structuredClone(latest.draft);d.archiveContext=contextFor(latest);
  await E.replace(d,latest.photos,latest.reports);working=latest;dirty=false;selectedFamily=v.familyId;selectedPeriod=v.periodId;nameLocks();await render();setStatus(latest.status==='completed'?'已開啟歷史紀錄，可修改後重新完成':'已開啟本機草稿');if(!sealed())E.jump('food');
 }
+async function changePeriodRemoved(period,remove){
+ assertSetup();
+ if(cloudActive||engine?.running)throw Error('請等待目前同步結束，再操作');
+ const f=await store.get('families',period.familyId);
+ if(!f||selectedFamily!==period.familyId)throw Error('目前家庭與週期不符');
+ const detail=remove?'僅在本機移除這個週期，不刪除原始趟次或 Google Drive 備份。先前移除的趟次仍可在恢復週期後單獨恢復。':'恢復後重新列出此週期；原本已移除的趟次不會自動恢復。';
+ if(!confirm(f.name+'｜'+periodTitle(period)+'\n'+detail+'\n確定'+(remove?'移除':'恢復')+'此照護週期？'))return;
+ await store.setPeriodRemoved(period,remove);
+ selectedPeriod=remove?'':period.id;await render();
+ if(remove)document.getElementById('archive-removed-periods')?.setAttribute('open','');
+ notify(remove?'✓ 誤建週期已移除，可恢復':'✓ 照護週期已恢復');
+}
 async function changeRemoved(rows,remove){
  if(E.context())throw Error('請先保存並切換家庭，再管理誤建紀錄');
  if(cloudActive||engine?.running)throw Error('請等待目前同步結束，再操作');
@@ -568,7 +580,7 @@ function healthHistoryPanel(f,visits,periods){
 // Read-only family-wide excretion timeline, separated by actual care area.
 function excretionHistoryPanel(f,visits,periods){
  const panel=el('details','','archive-card');panel.id='archive-excretion-history';
- panel.append(el('summary','區域排泄觀察歷程'));const body=el('div');panel.append(body);
+ panel.append(el('summary','排泄觀察歷程'));const body=el('div');panel.append(body);
  const dimensions={moist:'水分',color:'色澤',amount:'份量',shape:'型態'};
  const quantity=(q,unit)=>q.kind==='exact'?q.raw+' '+unit:q.kind==='text'?q.raw:'數量未記錄';
  const total=(t,unit)=>!t.recorded?'未填數量／樣態':t.count===null?'無可確認的完整數量':t.complete?'共 '+t.count+' '+unit:'可計數小計 '+t.count+' '+unit+'（非總量）';
@@ -610,8 +622,13 @@ function excretionHistoryPanel(f,visits,periods){
  let ready=false;panel.addEventListener('toggle',()=>{
   if(!panel.open||ready)return;ready=true;
   const model=excretionHistory(f,visits),ordinals=historyOrdinals(visits),byVisit=new Map(visits.map(v=>[v.id,v])),byPeriod=new Map(periods.map(p=>[p.id,p]));
-  body.append(cap('跨照護週期，僅顯示已完成且未移除的本機日誌。依實際照護區域整理，不推定個別毛寶。'),cap('已完成 '+model.completedJournals+' 份日誌・有排泄紀錄 '+model.recordedJournals+' 份・未記錄排泄 '+model.unrecordedJournals+' 份'));
+  body.append(cap('跨照護週期，僅顯示已完成且未移除的本機日誌。不推定排泄紀錄屬於哪位毛寶。'),cap('已完成 '+model.completedJournals+' 份日誌・有排泄紀錄 '+model.recordedJournals+' 份・未記錄排泄 '+model.unrecordedJournals+' 份'));
   if(!model.areas.length)body.append(cap('目前尚無已完成日誌。'));
+  // Single-area families show the journals directly. Retain original named
+  // area groups when historical records actually use multiple-area care.
+  if(model.areas.length===1&&!model.areas[0].areaId){
+   const area=model.areas[0];for(const row of area.rows)body.append(section(row,area,byVisit,byPeriod,ordinals));return;
+  }
   for(const area of model.areas){
    const sec=el('details','','archive-card');sec.dataset.excretionArea=area.key;sec.append(el('summary',area.name+'（'+area.rows.length+' 份日誌）'));
    sec.addEventListener('toggle',()=>{if(!sec.open||sec.dataset.loaded)return;sec.dataset.loaded='true';for(const row of area.rows)sec.append(section(row,area,byVisit,byPeriod,ordinals));});
@@ -728,7 +745,8 @@ async function render(){
    if(renamePet.value){const old=f.pets.find(x=>x.id===renamePet.value);if(!newPetName.value.trim())throw Error('請輸入新的毛寶名稱');renames[old.id]=newPetName.value.trim();desired=desired.map(n=>n===old.name?renames[old.id]:n);}
    const next=editFamily(f,{name:rename.value,petNames:desired,renames});const areaList=areaNames.value.split(/[、,，\n]/).map(s=>s.trim()).filter(Boolean);if(areaList.length)next.areas=makeAreas(areaList,f.areas||[]);else delete next.areas;await store.saveFamily(next);await render();
  }));edit.hidden=!!ctx;content.append(edit);
- const periods=(await store.list('periods')).filter(p=>p.familyId===f.id).sort((a,b)=>b.start.localeCompare(a.start));
+ const allPeriods=(await store.list('periods')).filter(p=>p.familyId===f.id).sort((a,b)=>b.start.localeCompare(a.start));
+ const periods=allPeriods.filter(p=>!p.removedAt),removedPeriods=allPeriods.filter(p=>p.removedAt);
  if(token!==selectionToken)return;
  let familyVisits=[];
  let todayPanel=null;
@@ -747,12 +765,25 @@ async function render(){
  if(p){const toggle=el('button','返回家庭總覽','archive-button');toggle.type='button';toggle.hidden=!!ctx;toggle.onclick=()=>run(async()=>{assertSetup();selectedPeriod='';await render();notify('✓ 已返回家庭總覽・暫存保留');});content.append(stepCard(ctx?'趟次週期・已鎖定':'目前週期',periodTitle(p),periodDetail(p),toggle));}
  else{periodPicker.className='archive-card';periodPicker.prepend(el('strong','選擇照護週期'));if(!periods.length)pNew.open=true;}
  content.append(periodPicker);if(!p){
+  if(!ctx&&removedPeriods.length){
+   const bin=el('details','','archive-card');bin.id='archive-removed-periods';bin.append(el('summary','已移除週期（'+removedPeriods.length+'・可恢復）'),cap('僅在本機移除，原始紀錄及既有 Drive 備份保留。'));
+   for(const old of removedPeriods){const row=card(el('strong',periodTitle(old)),cap(periodDetail(old)),button('恢復此週期',()=>changePeriodRemoved(old,false)));row.dataset.removedPeriod=old.id;bin.append(row);}
+   content.append(bin);
+  }
   if(!ctx){if(todayPanel)content.append(sectionGroup('今日照護捷徑','可進入原趟次，或前往原週期管理。','work',todayPanel));
    content.append(sectionGroup('家庭觀察歷程','跨週期・唯讀查閱，不會開啟趟次。','family-history',healthHistoryPanel(f,familyVisits,periods),excretionHistoryPanel(f,familyVisits,periods)));
   }
   await refreshPending();return;
  }
  const visits=await store.visitsFor(f.id,p.id);if(token!==selectionToken)return;areaRows=visits;refreshAreaBar();
+ if(!ctx){
+  const source=await store.visitIndex(f.id,p.id,{includeRemoved:true});if(token!==selectionToken)return;
+  const management=el('details','','archive-card');management.id='archive-period-management';management.append(el('summary','管理本週期'));
+  if(source.some(careComplete))management.append(cap('含已完成照護紀錄，為保護原始日誌不可移除整個週期。'));
+  else if(visits.length)management.append(cap('週期仍有未完成趟次；請先確認並移除誤建趟次，才能移除週期。'));
+  else{const remove=button('移除誤建週期',()=>changePeriodRemoved(p,true));remove.classList.add('archive-remove-action');management.append(cap('移除後仍可從家庭總覽恢復；不刪除原始資料。'),remove);management.open=true;}
+  content.append(management);
+ }
  const date=p.serviceDates?el('select'):input('date','archive-visit-date','照護日期',defaultVisitDate(p));
  if(p.serviceDates){date.id='archive-visit-date';date.setAttribute('aria-label','照護日期');date.append(new Option('選擇服務日期',''));for(const d of p.serviceDates)date.append(new Option(d,d));date.value=defaultVisitDate(p);}
  else{date.min=p.start;date.max=p.end;}

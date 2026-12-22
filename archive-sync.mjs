@@ -111,13 +111,14 @@ export class SyncEngine{
     for(const id of ids){
      check(shouldContinue);const key=kind+':'+id;let row=byId.get(id);const remote=graph.get(key);let head=remote?.head;const cp=await store.cloudGet('head:'+key);
      try{
-      if(kind==='visit'&&row?.removedAt)continue;
+      if((kind==='visit'||kind==='period')&&row?.removedAt)continue;
       if(remote?.conflict)conflict('發現不同雲端版本，已保留兩份，需人工確認');
       if(!row&&!head)continue;
       if(cp&&(!head||!remote.graph.has(cp.hash)))conflict('已同步的雲端版本不存在，不會自行重建或刪除本機');
       let body=null;
       if(head){const p=head.appProperties;if(!cp||cp.hash!==p.hash||!row)body=await readHead(vault,head);}
       const parentRecord=row||body?.payload.record;
+      if(kind==='visit'&&parentRecord&&(await store.get('periods',parentRecord.periodId))?.removedAt)throw Error('雲端仍有此週期的照護紀錄；請先恢復本機週期後再同步');
       if(kind==='period'&&blocked.has('family:'+parentRecord.familyId)||kind==='visit'&&(blocked.has('family:'+parentRecord.familyId)||blocked.has('period:'+parentRecord.periodId)))conflict('家庭或週期版本待確認，暫停這筆同步');
       if(row&&cp&&head?.appProperties.hash===cp.hash&&row.revision===cp.localRevision){
        // Retry interrupted acknowledgements without writing another cloud file.

@@ -101,6 +101,30 @@ export async function testOuting(log=console.log){
  await store.setRemoved([unsynced],true);
  const withheld=await new SyncEngine(store,vault).sync();
  ok('new removed visit never uploaded',withheld.errors.length===0&&withheld.pushed===0&&JSON.stringify(await vault.inventory())===inventoryBefore);
+ // Period removal is local-only, reversible, and never cascades to original journals.
+ await rejected('period containing completed records cannot be removed',()=>store.setPeriodRemoved(period,true));
+ const empty=newPeriod(family.id,'2026-12-21','2026-12-21',1);
+ await store.savePeriod(empty);await store.setPeriodRemoved(empty,true);
+ const offlineRemoved=await new SyncEngine(store,vault).sync();
+ ok('unsynced removed period never uploads',offlineRemoved.errors.length===0&&offlineRemoved.pushed===0&&JSON.stringify(await vault.inventory())===inventoryBefore);
+ const hiddenPeriod=await store.get('periods',empty.id);
+ const newDraft=newVisit(family.id,empty.id,empty.start,'早');
+ await rejected('removed parent refuses new draft',()=>store.saveVisit(buildSnapshot({visit:newDraft,family,period:empty,draft:draft(newDraft)})));
+ await store.setPeriodRemoved(hiddenPeriod,false);
+ const firstUpload=await new SyncEngine(store,vault).sync();
+ ok('restored empty period uploads exactly once',firstUpload.errors.length===0&&firstUpload.pushed===1);
+ await new SyncEngine(restore,vault).sync();
+ const storedEmpty=await store.get('periods',empty.id),beforePeriodRemoval=JSON.stringify(await vault.inventory());
+ await store.setPeriodRemoved(storedEmpty,true);
+ const localOnly=await new SyncEngine(store,vault).sync();
+ ok('synced removed period stays hidden locally without new cloud files',localOnly.errors.length===0&&localOnly.pushed===0&&localOnly.pulled===0&&JSON.stringify(await vault.inventory())===beforePeriodRemoval&&!!(await store.get('periods',empty.id)).removedAt);
+ const remoteVisit=await restore.saveVisit(buildSnapshot({visit:newDraft,family,period:empty,draft:draft(newDraft),reports,complete:true}));
+ const remoteUpload=await new SyncEngine(restore,vault).sync();ok('other device can safely archive original period',remoteUpload.errors.length===0&&remoteUpload.pushed===1);
+ const blocked=await new SyncEngine(store,vault).sync();
+ ok('new cloud visit in removed period requires explicit recovery; no cloud overwrite',blocked.errors.some(e=>e.id===remoteVisit.id&&e.message.includes('恢復本機週期'))&&!await store.get('visits',remoteVisit.id));
+ await store.setPeriodRemoved(await store.get('periods',empty.id),false);
+ const safePull=await new SyncEngine(store,vault).sync();
+ ok('restore period then sync retrieves exact remote report',safePull.errors.length===0&&safePull.pulled===1&&await sha256((await store.get('visits',remoteVisit.id)).reports[1])===await sha256(remoteVisit.reports[1]));
  return checks;
  }finally{store.close();restore.close()}
 }

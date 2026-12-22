@@ -117,7 +117,7 @@ export function historyOrdinals(visits){
  }
  return out;
 }
-export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
+export function verifyParents(visit,family,period){validateVisitArea(visit);assertId(visit.id,'v');assertId(family.id,'f');assertId(period.id,'c');if(period.removedAt)throw Error('照護週期已移除，請先恢復週期');if(visit.familyId!==family.id||period.familyId!==family.id||visit.periodId!==period.id)throw Error('家庭、週期或趟次不相符，拒絕儲存');validDate(visit.date);if(!periodAllowsDate(period,visit.date))throw Error('照護日期不在指定週期或服務日期內');}
 export function attachPetIds(draft,family,previousDraft=null){
  const result=structuredClone(draft),roster=family.pets,prior=previousDraft?.health||{};
  const map=(names,refs=[])=>Array.isArray(names)?names.map(name=>{const retained=refs.filter(r=>r.name===name&&r.petId&&roster.some(p=>p.id===r.petId));if(retained.length===1)return {name,petId:retained[0].petId};const active=roster.filter(p=>p.active&&p.name===name);const matches=active.length?active:roster.filter(p=>p.name===name);return {name,petId:matches.length===1?matches[0].id:null};}):[];

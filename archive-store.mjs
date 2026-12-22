@@ -1,4 +1,4 @@
-import {assertId,assertRevision,verifyParents,reportReady,validatePeriod,periodAllowsDate,validateAreas,sameVisitIdentity,sameOuting,verifyOutingPeers} from './archive-model.mjs';
+import {assertId,assertRevision,verifyParents,reportReady,validatePeriod,periodAllowsDate,validateAreas,sameVisitIdentity,sameOuting,verifyOutingPeers,careComplete} from './archive-model.mjs';
 // Separate from V7 draft DB; never clears or deletes other databases or families.
 export const ARCHIVE_DB='LiliReportV8Live_History';
 const STORES=['families','periods','visits','queue','cloud','conflicts'];
@@ -24,7 +24,7 @@ export class ArchiveStore{
  get(store,id){return this.tx([store],'readonly',s=>req(s[store].get(id)));}
  list(store){return this.tx([store],'readonly',s=>req(s[store].getAll()));}
  saveFamily(family){assertId(family.id,'f');if(family.areas!==undefined)validateAreas(family.areas);return this.tx(['families'],'readwrite',async s=>{const old=await req(s.families.get(family.id));if(family.revision!==(old?.revision||0)+1)throw Error('家庭版本衝突');await req(s.families.put(family));return family;});}
- savePeriod(period){assertId(period.id,'c');validatePeriod(period);return this.tx(['families','periods','visits'],'readwrite',async s=>{if(!await req(s.families.get(period.familyId)))throw Error('找不到對應家庭');const old=await req(s.periods.get(period.id));if(period.revision!==(old?.revision||0)+1||old&&old.familyId!==period.familyId)throw Error('週期版本或家庭衝突');const visits=await req(s.visits.getAll());if(visits.some(v=>v.periodId===period.id&&!periodAllowsDate(period,v.date)))throw Error('不能將既有照護排除在週期外');await req(s.periods.put(period));return period;});}
+ savePeriod(period){assertId(period.id,'c');validatePeriod(period);return this.tx(['families','periods','visits'],'readwrite',async s=>{if(!await req(s.families.get(period.familyId)))throw Error('找不到對應家庭');const old=await req(s.periods.get(period.id));if(old?.removedAt||period.removedAt)throw Error('照護週期已移除，請先恢復週期');if(period.revision!==(old?.revision||0)+1||old&&old.familyId!==period.familyId)throw Error('週期版本或家庭衝突');const visits=await req(s.visits.getAll());if(visits.some(v=>v.periodId===period.id&&!periodAllowsDate(period,v.date)))throw Error('不能將既有照護排除在週期外');await req(s.periods.put(period));return period;});}
  saveVisit(snapshot){
   return this.tx(['families','periods','visits','queue'],'readwrite',async s=>{
    const [family,period,old,queued]=await Promise.all([req(s.families.get(snapshot.familyId)),req(s.periods.get(snapshot.periodId)),req(s.visits.get(snapshot.id)),req(s.queue.get(snapshot.id))]);
@@ -64,11 +64,32 @@ export class ArchiveStore{
  }
  async visitsFor(familyId,periodId){return this.visitIndex(familyId,periodId);}
  async queued(){return (await this.list('queue')).filter(q=>q.state!=='synced'&&!q.removedAt);}
+ // A period can be hidden only after all unfinished visits have been explicitly removed.
+ // Even previously removed completed journals remain protected. No cascading writes.
+ async setPeriodRemoved(target,remove){
+  assertId(target.id,'c');
+  return this.tx(['periods','visits'],'readwrite',async s=>{
+   const p=await req(s.periods.get(target.id));
+   if(!p||p.familyId!==target.familyId||p.revision!==target.revision||p.start!==target.start||p.end!==target.end||!!p.removedAt!==!remove)throw Error('週期版本或移除狀態已變更，請重新確認');
+   if(remove){
+    await new Promise((resolve,reject)=>{
+     const r=s.visits.openCursor();r.onerror=()=>reject(r.error);
+     r.onsuccess=()=>{const c=r.result;if(!c){resolve();return;}
+      const v=c.value;if(v.periodId===p.id){if(careComplete(v)){reject(Error('週期含已完成照護紀錄，不可移除'));return;}if(!v.removedAt){reject(Error('請先移除誤建趟次，再移除週期'));return;}}
+      c.continue();
+     };
+    });
+    const next={...p,removedAt:new Date().toISOString()};await req(s.periods.put(next));return next;
+   }
+   const {removedAt,...next}=p;await req(s.periods.put(next));return next;
+  });
+ }
  // Local reversible removal. No revision bump, no deletion of original data or cloud files.
  async setRemoved(targets,remove){
   if(!Array.isArray(targets)||!targets.length||new Set(targets.map(v=>v.id)).size!==targets.length)throw Error('未指定明確紀錄');
-  return this.tx(['visits','queue'],'readwrite',async s=>{
+  return this.tx(['periods','visits','queue'],'readwrite',async s=>{
    const first=targets[0],ids=new Set(targets.map(v=>v.id)),rows=[];
+   const period=await req(s.periods.get(first.periodId));if(!period||period.removedAt)throw Error('請先恢復照護週期');
    await new Promise((resolve,reject)=>{
     const r=s.visits.openCursor();r.onerror=()=>reject(r.error);r.onsuccess=()=>{const c=r.result;if(!c){resolve();return;}
      const v=c.value;if(ids.has(v.id)||(first.outingId&&v.outingId===first.outingId))rows.push(v);c.continue();};
@@ -102,7 +123,7 @@ export class ArchiveStore{
   const table={family:'families',period:'periods',visit:'visits'}[kind];if(!table)throw Error('無效雲端資料類型');
   const prefix={family:'f',period:'c',visit:'v'}[kind];assertId(record.id,prefix);
   return this.tx(['families','periods','visits','queue','cloud'],'readwrite',async s=>{
-   const old=await req(s[table].get(record.id));if(kind==='visit'&&(old?.removedAt||record.removedAt))throw Error('誤建紀錄已移除，請先恢復');if((old?.revision??null)!==expectedRevision)throw Error('本機已有新版本，保留原紀錄');
+   const old=await req(s[table].get(record.id));if((kind==='visit'||kind==='period')&&(old?.removedAt||record.removedAt))throw Error('誤建紀錄或週期已移除，請先恢復');if((old?.revision??null)!==expectedRevision)throw Error('本機已有新版本，保留原紀錄');
    if(kind==='family'){if(!record.name||!Array.isArray(record.pets))throw Error('家庭資料格式錯誤');if(record.areas!==undefined)validateAreas(record.areas);}
    if(kind==='period'){const f=await req(s.families.get(record.familyId));if(!f||old&&old.familyId!==record.familyId)throw Error('週期家庭不符');validatePeriod(record);const visits=await req(s.visits.getAll());if(visits.some(v=>v.periodId===record.id&&!periodAllowsDate(record,v.date)))throw Error('本機趟次超出雲端週期');}
    if(kind==='visit'){
