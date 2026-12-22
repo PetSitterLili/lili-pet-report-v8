@@ -1,4 +1,4 @@
-"""Mobile UI regression for V8.0.29 layer clarity and reversible removal.
+"""Mobile UI regression for V8.0.30 layer clarity and reversible removal.
 Use the same local Playwright setup as unassigned-entry.browser.py.
 No production Drive or data, no external requests. JPEG fixtures verify original-byte retrieval.
 """
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
    path=Path(os.environ['QA_SCREEN_DIR']);path.mkdir(parents=True,exist_ok=True)
    page.screenshot(path=str(path/(n+'.png')),animations='disabled')
  page.goto(url,wait_until='domcontentloaded');ready()
- location('家庭選擇');location('尚未歸戶');expect(L('#i-f')).to_be_visible();screenshot('01-root');passed('unassigned root clearly identified, B route still immediately available')
+ location('家庭選擇');location('先選家庭');expect(L('#i-f')).to_be_hidden();screenshot('01-root');passed('root clearly identified; no care editor before a visit')
  ids=page.evaluate("""async(jpg)=>{const M=await import('./archive-model.mjs'), S=liliArchive.store, f=M.newFamily('虛構家庭甲',['測試毛寶']), f2=M.newFamily('虛構家庭乙',['毛寶乙']);await S.saveFamily(f);await S.saveFamily(f2);const today=M.localDate(),day=new Date(today+'T12:00:00');day.setDate(day.getDate()-5);const past=day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0');const p=M.newPeriod(f.id,past,past,3),another=M.newPeriod(f.id,today,today,2);await S.savePeriod(p);await S.savePeriod(another);const v=M.newVisit(f.id,p.id,past,'已封存測試'),d=liliEditor.capture();d.fields['i-h']=f.name;d.fields['i-pets']='測試毛寶';d.fields['i-f']='封存原文字';d.fields['i-report-name']='原始毛寶抬頭';d.archiveContext=M.visitContext(v);const blob=new Blob([Uint8Array.from(atob(jpg),c=>c.charCodeAt(0))],{type:'image/jpeg'});const archived=await S.saveVisit(M.buildSnapshot({visit:v,family:f,period:p,draft:d,reports:{1:blob,2:blob,3:blob},complete:true}));return {family:f.id,other:f2.id,period:p.id,another:another.id,past,archived:archived.id}}""",base64.b64encode(jpg).decode())
  page.reload(wait_until='domcontentloaded');ready()
  select_family(ids['family']);location('家庭總覽');location('虛構家庭甲');expect(L('[data-scope=family-history]')).to_be_visible();expect(L('#archive-visit-list')).to_have_count(0);screenshot('02-family');passed('family level is distinct, cross-period observations do not masquerade as visit history')
@@ -83,27 +83,26 @@ with sync_playwright() as pw:
  viewer.scroll_into_view_if_needed();screenshot('06-preview')
  viewer.get_by_role('button',name='關閉預覽').click();expect(viewer).to_be_empty()
  passed('read-only old output identifies family/date/name and exact original JPEG; preview never binds editor')
- # Unassigned B text and selected-period navigation do not overwrite each other.
- L('#workflow-nav [data-anchor=food]').click();L('#i-f').fill('獨立未歸戶資料')
- page.get_by_role('button',name='返回家庭總覽',exact=True).click();location('家庭總覽');expect(L('#archive-visit-list')).to_have_count(0);expect(L('#i-f')).to_have_value('獨立未歸戶資料')
- select_period(ids['another']);location('週期總覽');expect(L('#archive-adopt')).to_be_visible();expect(L('#archive-adopt')).not_to_be_checked()
- page.get_by_role('button',name='換家庭',exact=True).click();location('家庭選擇');expect(L('#i-f')).to_have_value('獨立未歸戶資料')
- passed('explicit back to family and family chooser preserve unbound B text without silent reassignment')
- # Narrow and sticky status: no viewport overflow, working bookmarks remain accessible.
- page.set_viewport_size({'width':320,'height':600});L('#workflow-nav [data-anchor=food]').click();page.wait_for_timeout(800)
+ # Browsing has no active care form, does not populate a draft, and creates no visits.
+ before=page.evaluate('liliEditor.capture()')
+ page.get_by_role('button',name='返回家庭總覽',exact=True).click();location('家庭總覽');expect(L('#archive-visit-list')).to_have_count(0);expect(L('#i-f')).to_be_hidden()
+ select_period(ids['another']);location('週期總覽');expect(L('#archive-adopt')).to_be_hidden()
+ page.get_by_role('button',name='換家庭',exact=True).click();location('家庭選擇');assert page.evaluate('liliEditor.capture()')==before
+ passed('family and period browsing never creates or rewrites a working draft')
+ page.set_viewport_size({'width':320,'height':600});select_family(ids['family']);select_period(ids['another']);start();L('#workflow-nav [data-anchor=food]').click();page.wait_for_timeout(800)
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
  assert L('#archive-location').bounding_box()['y']>=-1 and L('#archive-location').bounding_box()['y']<8
  expect(L('#i-f')).to_be_visible();screenshot('07-narrow')
- passed('320px sticky status and food bookmark stay usable without horizontal overflow')
+ passed('320px sticky status and food bookmark stay usable without horizontal overflow');leave()
  # Multi-area path: explicit area identity, removal is one complete outing only.
  page.set_viewport_size({'width':390,'height':844});L('#workflow-nav [data-anchor=basic]').click()
- # Current unassigned draft is intentionally retained. Finish it by adoption to a distinct fictional family.
+ # Start a real multi-area outing through the normal bound workflow.
  m=page.evaluate("""async()=>{const M=await import('./archive-model.mjs'),S=liliArchive.store;const f=await S.get('families', (await S.list('families')).find(x=>x.name==='虛構家庭乙').id),day=M.localDate(),p=M.newPeriod(f.id,day,day);await S.savePeriod(p);const mf=M.newFamily('虛構多區',['甲區寶','乙區寶']);mf.areas=M.makeAreas(['一區','二區']);await S.saveFamily(mf);const mp=M.newPeriod(mf.id,day,day);await S.savePeriod(mp);return {f:f.id,p:p.id,mf:mf.id,mp:mp.id}}""")
- page.reload(wait_until='domcontentloaded');ready();select_family(m['f']);select_period(m['p']);L('#archive-adopt').check();start();leave()
+ page.reload(wait_until='domcontentloaded');ready()
  select_family(m['mf']);select_period(m['mp']);expect(L('#archive-multi-area')).to_be_checked()
  page.get_by_role('button',name='建立新趟次',exact=True).click();location('區域工作區');location('一區')
- page.locator('#i-f').fill('一區資料');expect(L('#i-f')).to_have_value('一區資料');L('#area-workspace button').filter(has_text='二區').click();location('二區');expect(L('#i-f')).to_have_value('')
- page.locator('#i-f').fill('二區資料');expect(L('#i-f')).to_have_value('二區資料');oid=page.evaluate('liliEditor.context().outingId');L('#workflow-nav [data-anchor=food]').click();page.wait_for_timeout(900);locbox=L('#archive-location').bounding_box();areabox=L('#area-workspace').bounding_box();assert locbox['y']>=-1 and locbox['y']<8 and areabox['y']>=locbox['y']+locbox['height']-1,(locbox,areabox);screenshot('08-area');leave()
+ page.locator('#i-f').fill('一區資料');expect(L('#i-f')).to_have_value('一區資料');L('input[data-id=p1]').set_input_files({'name':'fiction.jpg','mimeType':'image/jpeg','buffer':jpg});page.wait_for_function('async()=>!!(await liliEditor.photos()).p1');areaPic=page.evaluate('async()=> (await liliEditor.photos()).p1');L('#area-workspace button').filter(has_text='二區').click();location('二區');expect(L('#i-f')).to_have_value('');assert page.evaluate('async()=>Object.keys(await liliEditor.photos()).length')==0
+ page.locator('#i-f').fill('二區資料');expect(L('#i-f')).to_have_value('二區資料');L('#area-workspace button').filter(has_text='一區').click();location('一區');expect(L('#i-f')).to_have_value('一區資料');assert page.evaluate('async()=> (await liliEditor.photos()).p1')==areaPic;L('#area-workspace button').filter(has_text='二區').click();location('二區');expect(L('#i-f')).to_have_value('二區資料');oid=page.evaluate('liliEditor.context().outingId');L('#workflow-nav [data-anchor=food]').click();page.wait_for_timeout(900);locbox=L('#archive-location').bounding_box();areabox=L('#area-workspace').bounding_box();assert locbox['y']>=-1 and locbox['y']<8 and areabox['y']>=locbox['y']+locbox['height']-1,(locbox,areabox);screenshot('08-area');leave()
  select_family(m['mf']);select_period(m['mp']);group=L('#archive-period-incomplete [data-outing-key="'+oid+'"]')
  expect(group.locator('[data-resume-visit]')).to_have_count(2);group.get_by_role('button',name='移除整趟誤建紀錄').click();expect(group).to_have_count(0)
  page.wait_for_function('async id=>{const v=(await liliArchive.store.list("visits")).filter(x=>x.outingId===id);return v.length===2&&v.every(x=>x.removedAt)}',arg=oid)
