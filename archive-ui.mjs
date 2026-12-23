@@ -1,4 +1,4 @@
-import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,careComplete,historyByDate,healthHistory,excretionHistory,historyOrdinals} from './archive-model.mjs';
+import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,careComplete,historyByDate,healthHistory,excretionHistory,historyOrdinals,stoolGroupsFromDraft,stoolGroupHasData,urineGroupsFromDraft} from './archive-model.mjs';
 import {openArchive} from './archive-store.mjs';
 import {DriveVault,requestGoogleToken,AuthRequired} from './drive-vault.mjs';
 import {SyncEngine} from './archive-sync.mjs';
@@ -71,11 +71,12 @@ function describeRecord(kind,record){
  if(kind==='period')return ['日期：'+record.start+' 至 '+record.end,'預計趟次：'+(record.expectedVisits??'未填'),...(record.serviceDates?['指定日期：'+record.serviceDates.join('、')]:[])];
  const d=record.draft||{},h=d.health||{},fields=d.fields||{};
  const lines=[(record.date||'')+' '+(record.visitLabel||''),'狀態：'+(record.status==='completed'?'已完成':'草稿'),'家庭：'+(fields['i-h']||'未填'),'毛寶：'+(fields['i-pets']||'未填')];
- const counts=(d.stoolGroups||[]).filter(g=>g.count!==''||Object.keys(g.tags||{}).length||g.location||g.note);
- if(counts.length)lines.push('便便：'+counts.map(g=>(g.location?g.location+'：':'')+(g.count===''?'數量未填':g.count+' 份')+' '+Object.values(g.tags||{}).join('、')).join('；'));
+ const counts=stoolGroupsFromDraft(d);
+ if(counts.length)lines.push('便便：'+counts.map(g=>[g.location,String(g.count??'').trim()||'數量未填',...(g.states?.length?g.states:[{tags:g.tags||{}}]).map(st=>[...Object.values(st.tags||{}),st.note].filter(Boolean).join('、')),g.note].filter(Boolean).join('；')).join('｜'));
+ const urine=urineGroupsFromDraft(d);if(urine.length)lines.push('尿塊：'+urine.map(g=>[g.raw||'數量未填',...g.sizes].join('；')).join('｜'));
  for(const [k,label] of [['i-f','飲食'],['i-w','飲水'],['i-p','排泄補充'],['i-m','健康補充'],['i-b','互動'],['i-t','小語'],['i-sa','環境補充']])if(fields[k])lines.push(label+'：'+fields[k]);
  if(fields['i-report-name']?.trim())lines.push('本次日誌顯示名稱：'+fields['i-report-name']);
- const choices=(d.choices||[]).map(x=>x[1]).filter(Boolean);if(choices.length)lines.push('已選項目：'+choices.join('、'));
+ const choices=(d.choices||[]).filter(x=>!/^urine-size-\d+$/.test(x[0])).map(x=>x[1]).filter(Boolean);if(choices.length)lines.push('已選項目：'+choices.join('、'));
  const obs=(h.observations||[]).map(o=>o.label+'：'+o.choice+(o.phrase?'，'+o.phrase:'')+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(obs.length)lines.push(...obs);
  const med=(h.medical||[]).map(o=>o.label+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(h.other)med.push(h.other);if(med.length)lines.push('醫囑：'+med.join('、'));
  const body=(h.body||[]).map(o=>o.label+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(h.vomit)body.push('嘔吐：'+h.vomit);if(body.length)lines.push('健康：'+body.join('、'));
@@ -197,10 +198,10 @@ function displayError(e){const t='未完成：'+(e?.message||e)+'；現有本機
 function nameLocks(){const c=E.context();completeBtn.textContent=c?.outingId?'完成此區・輸出三頁':'完成本次照護・本機歸檔';manualComplete.hidden=!c?.outingId||sealed();document.getElementById('i-h').readOnly=!!c;document.getElementById('i-pets').readOnly=!!c;E.setWorkspaceMode(workspaceMode());if(!locationBar.hidden)updateContextBanner();}
 function activeNames(f){return f.pets.filter(p=>p.active).map(p=>p.name);}
 function contextFor(v){return visitContext(v);}
-function emptyDraft(f=null,v=null){return {schema:75,reportNamePolicy:'area-first',fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-report-name':'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[{count:'',tags:{}}],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
+function emptyDraft(f=null,v=null){return {schema:75,reportNamePolicy:'area-first',fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-report-name':'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
 async function unassignedHasCareData(){
  const d=E.capture(),h=d.health||{};
- return Object.entries(d.fields).some(([k,v])=>!['i-s','i-h','i-pets','i-report-name'].includes(k)&&String(v).trim())||d.tags.length||d.choices.length||d.stoolGroups.some(g=>g.count!==''||g.location||g.note||Object.keys(g.tags).length)||h.manualFollow||h.observations?.length||h.medical?.length||h.body?.length||!!h.vomit||!!h.other||Object.values(d.petAssignments||{}).some(v=>Array.isArray(v)&&v.length)||Object.keys(d.legacyHealth).length||Object.keys(await E.photos()).length>0;
+ return Object.entries(d.fields).some(([k,v])=>!['i-s','i-h','i-pets','i-report-name'].includes(k)&&String(v).trim())||d.tags.length||d.choices.length||d.stoolGroups.some(stoolGroupHasData)||h.manualFollow||h.observations?.length||h.medical?.length||h.body?.length||!!h.vomit||!!h.other||Object.values(d.petAssignments||{}).some(v=>Array.isArray(v)&&v.length)||Object.keys(d.legacyHealth).length||Object.keys(await E.photos()).length>0;
 }
 async function legacyUnassignedHasData(){return !!E.capture().fields['i-report-name']?.trim()||await unassignedHasCareData();}
 async function legacyRecovery(){
@@ -225,7 +226,14 @@ function cleanComparable(value){
 function comparableDraft(draft){
  const d=structuredClone(draft);
  if(d?.fields)for(const key of ['i-report-name','i-vomit-note','note-body-soft','note-body-diarrhea','note-body-straining','note-body-appetite-change','note-body-skin','note-body-discharge'])if(!d.fields[key]?.trim())delete d.fields[key];
- for(const g of d?.stoolGroups||[])if(!g.note?.trim())delete g.note;
+ // Removing an unused placeholder is a display migration, not an edit.
+ if(d?.fields)for(const key of Object.keys(d.fields))if(/^urine-count-\d+$/.test(key)&&!String(d.fields[key]??'').trim())delete d.fields[key];
+ if(d){d.stoolGroups=stoolGroupsFromDraft(d);if(d.fields)delete d.fields['poop-count'];}
+ for(const g of d?.stoolGroups||[]){
+  if(!g.note?.trim())delete g.note;if(!g.location?.trim())delete g.location;
+  if(g.valid===undefined)g.valid=/^\d+$/.test(String(g.count??'').trim())&&Number.isSafeInteger(Number(g.count));
+  if(!g.tags)g.tags={};
+ }
  if(d?.health){if(!d.health.vomitNote?.trim())delete d.health.vomitNote;for(const b of d.health.body||[])if(!b.note?.trim())delete b.note;}
  return cleanComparable(d);
 }
@@ -583,7 +591,6 @@ function excretionHistoryPanel(f,visits,periods){
  panel.append(el('summary','排泄觀察歷程'));const body=el('div');panel.append(body);
  const dimensions={moist:'水分',color:'色澤',amount:'份量',shape:'型態'};
  const quantity=(q,unit)=>q.kind==='exact'?q.raw+' '+unit:q.kind==='text'?q.raw:'數量未記錄';
- const total=(t,unit)=>!t.recorded?'未填數量／樣態':t.count===null?'無可確認的完整數量':t.complete?'共 '+t.count+' '+unit:'可計數小計 '+t.count+' '+unit+'（非總量）';
  function section(row,area,byVisit,byPeriod,ordinals){
   const d=card(el('strong',row.date+'・'+historyLabel({visitLabel:row.visitLabel,createdAt:row.createdAt,key:row.outingId||row.visitId},ordinals)));
   d.dataset.excretionVisit=row.visitId;const name=reportNameCaption(byVisit.get(row.visitId));if(name)d.append(name);
@@ -591,21 +598,26 @@ function excretionHistoryPanel(f,visits,periods){
   if(row.areaName&&row.areaName!==area.name)d.append(cap('原區域名稱：'+row.areaName));
   if(!row.hasData)d.append(cap('此份日誌未記錄排泄；不等於零。'));
   else{
-   const stools=el('div','','archive-health-item');stools.append(el('strong','便便：'+total(row.stoolTotal,'份')));
-   for(const g of row.stool){
-    const block=card(el('strong','第 '+g.number+' 組・'+quantity(g.quantity,'份')));
-    if(g.legacyLocation)block.append(cap('原紀錄位置：'+g.legacyLocation));
-    for(const st of g.states){
-     const values=Object.entries(st.tags).filter(([,value])=>value).map(([key,value])=>(dimensions[key]?dimensions[key]+'：':'')+value);
-     if(g.states.length>1)block.append(el('div','狀態 '+st.number+(values.length?'｜'+values.join('、'):'')));else if(values.length)block.append(el('div',values.join('、')));
-     if(st.note)block.append(el('div',st.note));
+   if(row.stool.length){
+    const stools=el('div','','archive-health-item');stools.append(el('strong','便便'));
+    for(const [i,g] of row.stool.entries()){
+     const block=card(el('strong',(row.stool.length>1?'第 '+(i+1)+' 組・':'')+quantity(g.quantity,'份')));
+     if(g.legacyLocation)block.append(cap('原紀錄位置：'+g.legacyLocation));
+     for(const [j,st] of g.states.entries()){
+      const values=Object.entries(st.tags).filter(([,value])=>value).map(([key,value])=>(dimensions[key]?dimensions[key]+'：':'')+value);
+      if(g.states.length>1)block.append(el('div','狀態 '+(j+1)+(values.length?'｜'+values.join('、'):'')));else if(values.length)block.append(el('div',values.join('、')));
+      if(st.note)block.append(el('div',st.note));
+     }
+     if(g.note)block.append(el('div','補充：'+g.note));
+     stools.append(block);
     }
-    if(g.note)block.append(el('div','整組補充：'+g.note));
-    stools.append(block);
+    d.append(stools);
    }
-   const urine=el('div','','archive-health-item');urine.append(el('strong','尿塊：'+total(row.urineTotal,'塊')));
-   for(const g of row.urine)urine.append(cap('第 '+g.number+' 組・'+quantity(g.quantity,'塊')+(g.sizes.length?'｜大小：'+g.sizes.join('、'):'')));
-   d.append(stools,urine);
+   if(row.urine.length){
+    const urine=el('div','','archive-health-item');urine.append(el('strong','尿塊'));
+    for(const [i,g] of row.urine.entries())urine.append(cap((row.urine.length>1?'第 '+(i+1)+' 組・':'')+quantity(g.quantity,'塊')+(g.sizes.length?'｜大小：'+g.sizes.join('、'):'')));
+    d.append(urine);
+   }
    if(row.note)d.append(el('div','排泄補充：'+row.note,'archive-health-item'));
    if(row.legacy)d.append(el('div','原排泄觀察：'+row.legacy,'archive-health-item'));
    if(row.followReasons.length)d.append(el('div','⚑ 持續留意：'+row.followReasons.join('、'),'archive-flag'));

@@ -16,3 +16,12 @@ test('same-named actual outings and independent areas stay distinct',()=>{const 
 test('current area label may change but original name retained; single area independent',()=>{const areas=makeAreas(['舊一樓','二樓']),v=newOuting(f.id,p.id,'2026-12-17','早',areas)[0],ff={...f,areas:areas.map((a,i)=>({...a,name:i?'二樓':'新一樓'}))};const h=excretionHistory(ff,[{...v,status:'completed',draft:{}},make()]);assert.equal(h.areas[0].name,'新一樓');assert.equal(h.areas[0].rows[0].areaName,'舊一樓');assert.equal(h.areas[1].key,'single-area');});
 test('scope excludes removed drafts and other families; cross-period history intact',()=>{const a=make(),b=make({},'2026-12-18',q),c={...make(),removedAt:'x'},d={...make(),status:'draft'},e={...make(),familyId:newFamily('別戶').id};const h=excretionHistory(f,[a,b,c,d,e]);assert.equal(h.completedJournals,2);assert.equal(h.unrecordedJournals,2);assert.equal(h.areas[0].rows[0].periodId,q.id);assert.equal(excretionHistory(f,[a,b],{periodId:p.id}).completedJournals,1);});
 test('old scalar stool count supported; projection never mutates source',()=>{const v=make({fields:{'poop-count':'4','i-p':'歷史'}});const before=JSON.stringify(v);assert.equal(excretionHistory(f,[v]).areas[0].rows[0].stoolTotal.count,4);assert.equal(JSON.stringify(v),before);});
+test('dynamic urine groups with gaps are ordered and renumbered without data loss',()=>{
+ const d={fields:{'urine-count-1':'','urine-count-2':'2','urine-count-4':'3','urine-count-11':'少量'},choices:[['urine-size-2','中小型'],['urine-size-4','大型'],['urine-size-11','小型']]};
+ const before=JSON.stringify(d),r=row(d);assert.deepEqual(r.urine.map(g=>[g.number,g.quantity.raw,g.sizes[0]]),[[1,'2','中小型'],[2,'3','大型'],[3,'少量','小型']]);assert.equal(r.urineTotal.count,5);assert.equal(r.urineTotal.complete,false);assert.equal(JSON.stringify(d),before);
+});
+test('dynamic urine supports explicit zero, note-only, size-only and blank groups',()=>{
+ const r=row({fields:{'urine-count-3':'0','urine-count-5':'','urine-count-7':'文字'},choices:[['urine-size-9','小型']]});
+ assert.deepEqual(r.urine.map(g=>g.quantity.kind),['exact','text','unrecorded']);assert.equal(r.urine[0].quantity.count,0);assert.deepEqual(r.urine[2].sizes,['小型']);
+});
+test('new blank stool groups do not affect ordinal of actual records',()=>{const r=row({stoolGroups:[{}, {count:'2'}, {count:'',states:[{tags:{},note:''}]},{count:'3'}]});assert.deepEqual(r.stool.map(g=>[g.number,g.quantity.count]),[[1,2],[2,3]]);});

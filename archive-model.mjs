@@ -193,6 +193,22 @@ export function healthHistory(family,visits,{periodId=null}={}){
  return {pets,shared,unknown,completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
 }
 // Read-only family-wide excretion history. An area is identified by its stable ID.
+// Original fixed urine fields/choices remain valid; new rows extend the same
+// key pattern. A blank placeholder is not a recorded observation.
+export function urineGroupsFromDraft(draft={}){
+ const fields=draft.fields||{},choices=Array.isArray(draft.choices)?draft.choices:[],ids=new Set();
+ for(const key of Object.keys(fields)){const m=/^urine-count-([1-9]\d*)$/.exec(key);if(m&&Number.isSafeInteger(Number(m[1])))ids.add(Number(m[1]));}
+ for(const c of choices){if(!Array.isArray(c))continue;const m=/^urine-size-([1-9]\d*)$/.exec(c[0]);if(m&&Number.isSafeInteger(Number(m[1])))ids.add(Number(m[1]));}
+ return [...ids].sort((a,b)=>a-b).map(id=>({id,raw:String(fields['urine-count-'+id]??'').trim(),sizes:[...new Set(choices.filter(c=>Array.isArray(c)&&c[0]==='urine-size-'+id&&typeof c[1]==='string'&&c[1]).map(c=>c[1]))]})).filter(g=>g.raw||g.sizes.length);
+}
+export function stoolGroupHasData(g){
+ const states=Array.isArray(g.states)&&g.states.length?g.states:[{tags:g.tags||{},note:''}];
+ return !!(clean(g.count)||clean(g.location)||clean(g.note)||states.some(s=>Object.values(s.tags||{}).some(Boolean)||clean(s.note)));
+}
+export function stoolGroupsFromDraft(draft={}){
+ const groups=Array.isArray(draft.stoolGroups)&&draft.stoolGroups.length?draft.stoolGroups:draft.fields?.['poop-count']!==undefined?[{count:draft.fields['poop-count']}]:[];
+ return groups.filter(stoolGroupHasData);
+}
 export function excretionHistory(family,visits,{periodId=null}={}){
  const areas=new Map(),roster=new Map((family.areas||[]).map(a=>[a.id,a.name]));
  const scope=visits.filter(v=>v.familyId===family.id&&(!periodId||v.periodId===periodId)&&!v.removedAt&&careComplete(v))
@@ -207,16 +223,12 @@ export function excretionHistory(family,visits,{periodId=null}={}){
  let recordedJournals=0;
  for(const v of scope){
   const draft=v.draft||{},fields=draft.fields||{},choices=Array.isArray(draft.choices)?draft.choices:[];
-  const rawGroups=Array.isArray(draft.stoolGroups)&&draft.stoolGroups.length?draft.stoolGroups:(fields['poop-count']!==undefined?[{count:fields['poop-count']}]:[]);
+  const rawGroups=stoolGroupsFromDraft(draft);
   const stool=rawGroups.map((g,i)=>{
    const raw=String(g.count??'').trim(),states=(Array.isArray(g.states)&&g.states.length?g.states:[{tags:g.tags||{},note:''}]).map((st,j)=>({number:j+1,tags:{...(st.tags||{})},note:String(st.note??'')})).filter(st=>Object.values(st.tags).some(Boolean)||clean(st.note));
    return {number:i+1,quantity:measure(raw,exact(raw,g.valid)),legacyLocation:String(g.location??''),note:String(g.note??''),states};
   }).filter(g=>g.quantity.raw||clean(g.legacyLocation)||clean(g.note)||g.states.length);
-  const urine=[1,2].map(i=>{
-   const raw=String(fields['urine-count-'+i]??'').trim();
-   const sizes=[...new Set(choices.filter(c=>Array.isArray(c)&&c[0]==='urine-size-'+i&&typeof c[1]==='string'&&c[1]).map(c=>c[1]))];
-   return {number:i,quantity:measure(raw,exact(raw)),sizes};
-  }).filter(g=>g.quantity.raw||g.sizes.length);
+  const urine=urineGroupsFromDraft(draft).map((g,i)=>({number:i+1,quantity:measure(g.raw,exact(g.raw)),sizes:g.sizes}));
   const note=String(fields['i-p']??''),legacy=String(draft.legacyHealth?.toilet??choices.find(c=>Array.isArray(c)&&c[0]==='toilet')?.[1]??''),followReasons=historyFollowReasons(draft).excretion;
   const hasData=!!(stool.length||urine.length||clean(note)||clean(legacy)||followReasons.length);
   if(hasData)recordedJournals++;
