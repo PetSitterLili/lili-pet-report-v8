@@ -638,6 +638,7 @@ function excretionHistoryPanel(f,visits,periods){
    if(row.legacy)d.append(el('div','原排泄觀察：'+row.legacy,'archive-health-item'));
    if(row.followReasons.length)d.append(el('div','⚑ 持續留意：'+row.followReasons.join('、'),'archive-flag'));
   }
+  if(row.maintenance?.length)d.append(el('div','✅ 清潔維護：'+row.maintenance.join('、'),'archive-health-item'));
   const v=byVisit.get(row.visitId);
   if(v){const viewer=el('div');viewer.dataset.historyViewer='true';
    d.append(button('查閱原始高清圖',async()=>{
