@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.32｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.33｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -369,6 +369,15 @@
         .editor-container:has(#archive-location:not([hidden])) .workflow-anchor{scroll-margin-top:65px}
         .editor-container:has(#archive-location:not([hidden])) .area-workspace{top:53px}
         .editor-container:has(#archive-location:not([hidden])):has(.area-workspace:not([hidden])) .workflow-anchor{scroll-margin-top:177px}
+        /* Distinct, high-visibility actions without changing the report palette. */
+        #add-poop,.stool-state-add {background:#E6D9CD;border-color:#B9957D;color:#654B39;font-weight:700}
+        #add-urine {background:#DCE8E9;border-color:#91AFB2;color:#35595C;font-weight:700}
+        .manual-feed-row {display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:8px 0}
+        .manual-feed-row button {min-height:40px;padding:8px 12px}
+        .manual-feed-count {font-weight:700;min-width:4em;text-align:center}
+        .medical-note {width:100%;flex:1;min-width:110px;min-height:42px;margin:0;padding:7px;resize:vertical}
+        #legacy-wet-supplement[hidden] {display:none!important}
+        #medical-name-warning {color:#8C5A30;font-size:12px;margin:6px 0}
     </style>
 </head>
 <body data-workspace-mode="setup">
@@ -377,7 +386,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.32</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.33</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -389,9 +398,9 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <div class="editor-container"><div id="workflow-family" hidden aria-hidden="true">當前服務對象：尚未填寫</div><section id="archive-panel" class="editor-section" aria-label="家庭與歷史照護"><div class="editor-title">家庭與照護歷程</div><p class="v75-hint">正在開啟本機歷史資料庫…</p></section>
         <div class="editor-section">
             <div id="basic" class="editor-title workflow-anchor">本次日誌設定</div>
-            <div hidden aria-hidden="true"><input type="text" id="i-h" oninput="syncText()"><input type="text" id="i-pets" oninput="syncText()"><div id="pet-roster-hint"></div></div>
+            <div hidden aria-hidden="true"><input type="hidden" id="i-h"><input type="hidden" id="i-pets"><div id="pet-roster-hint"></div></div>
             <label class="field-label" for="i-report-name">本次日誌顯示名稱</label>
-            <input type="text" id="i-report-name" autocomplete="off" placeholder="預設使用毛寶名單，可自由修改" oninput="syncText()">
+            <input type="text" id="i-report-name" name="lili-visit-display-name" autocomplete="off" placeholder="預設使用毛寶名單，可自由修改" oninput="editIndependentText(this)">
             <div class="v75-hint" id="report-name-default">留白使用預設名稱，不更動家庭資料。</div><button type="button" class="choice-clear" id="report-name-reset" hidden onclick="resetReportName()">恢復預設名稱</button>
             <label class="field-label" for="i-s">負責保姆</label><select id="i-s" onchange="syncText()">
                 <option value="ㄌㄌ">負責保姆：ㄌㄌ</option>
@@ -417,7 +426,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             </div>
             <fieldset class="assessment-field food-category"><legend>① 抵達時剩餘量</legend><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="food-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('food-remaining')">清除</button></div><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="can-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('can-remaining')">清除</button></div></fieldset>
 <fieldset class="assessment-field food-category" data-food-group="utensils"><legend>② 餐具清潔</legend><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已洗碗" onchange="syncText()"><span>已洗碗</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="已擦乾" onchange="syncText()"><span>已擦乾</span></label></div></fieldset>
-<fieldset class="assessment-field food-category"><legend>③ 飲食照護</legend><div data-food-group="dry"><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新飼料" onchange="syncText()"><span>已給新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="洗碗後已把原本飼料移回蓋在上方" onchange="syncText()"><span>洗碗後已將原飼料移回（置於上方）</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已補充新飼料" onchange="syncText()"><span>餵食器已補充新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已確認飼料充足" onchange="syncText()"><span>餵食器已確認飼料充足</span></label></div></div><div data-food-group="wet"><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新濕食" onchange="syncText()"><span>已給新濕食</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加水" onchange="syncText()"><span>濕食已加水</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加保養品" onchange="syncText()"><span>濕食已加保養品</span></label></div></div></fieldset>
+<fieldset class="assessment-field food-category"><legend>③ 飲食照護</legend><div data-food-group="dry"><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新飼料" onchange="syncText()"><span>已給新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="洗碗後已把原本飼料移回蓋在上方" onchange="syncText()"><span>洗碗後已將原飼料移回（置於上方）</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已補充新飼料" onchange="syncText()"><span>餵食器已補充新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已確認飼料充足" onchange="syncText()"><span>餵食器已確認飼料充足</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="乾飼料已加情緒保養品" onchange="syncText()"><span>乾飼料已加情緒保養品</span></label></div><div class="manual-feed-row"><button type="button" class="v75-small" id="manual-feed-add" onclick="changeManualFeed(1)">＋ 餵食器手動出糧</button><button type="button" class="v75-small" id="manual-feed-minus" aria-label="減少一份手動出糧" onclick="changeManualFeed(-1)" disabled>−</button><span class="manual-feed-count" id="manual-feed-count" aria-live="polite">未記錄</span><input type="hidden" id="i-manual-feed-portions"></div></div><div data-food-group="wet"><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新濕食" onchange="syncText()"><span>已給新濕食</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加水" onchange="syncText()"><span>濕食已加水</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加益生菌" onchange="syncText()"><span>濕食已加益生菌</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加排毛粉" onchange="syncText()"><span>濕食已加排毛粉</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加情緒保養品" onchange="syncText()"><span>濕食已加情緒保養品</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="照護期間濕食已完食" onchange="syncText()"><span>照護期間濕食已完食</span></label><label class="choice-pill" id="legacy-wet-supplement" hidden><input type="checkbox" name="food-actions" value="濕食已加保養品" onchange="syncText()"><span>濕食已加保養品</span></label></div></div></fieldset>
             <textarea id="i-f" rows="2" placeholder="補充說明，例如保養品名稱、份量…" oninput="syncText()"></textarea>
             <span id="water" class="field-label workflow-anchor">💧 補水觀察紀錄</span>
             <div class="photo-grid-edit">
@@ -456,7 +465,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             <textarea id="i-p" rows="2" placeholder="詳細描述..." oninput="syncText()"></textarea>
             <div id="health" class="assessment-editor workflow-anchor"><div class="editor-subtitle">🐾 毛寶今日狀態觀察</div><div id="observation-editor"></div><div class="editor-subtitle">🩺 健康與醫囑</div>
             <div id="medical-actions"></div>
-            <div class="v75-inline"><label for="i-other-med">其他醫囑</label><input type="text" id="i-other-med" placeholder="執行內容（選填）" oninput="syncText()"></div><div class="pet-select" data-pets-for="other-med"></div>
+            <div class="v75-inline"><label for="i-other-med">其他醫囑</label><textarea rows="1" class="medical-note" id="i-other-med" name="lili-medical-execution-note" autocomplete="off" placeholder="執行內容（選填）" oninput="editIndependentText(this)"></textarea></div><p id="medical-name-warning" role="status" hidden>其他醫囑與本次家庭或日誌名稱相同，請確認是否誤填。</p><div class="pet-select" data-pets-for="other-med"></div>
             <fieldset class="assessment-field v75-inline"><legend>有無嘔吐</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="vomit" value="有" onchange="changeVomitChoice(this.value)"><span>有</span></label><label class="choice-pill"><input type="radio" name="vomit" value="無" onchange="changeVomitChoice(this.value)"><span>無</span></label><button type="button" class="choice-clear" onclick="clearChoice('vomit')">清除</button></div></fieldset><div class="pet-select" data-pets-for="vomit"></div><textarea id="i-vomit-note" class="observation-note" rows="2" placeholder="嘔吐補充：顏色、內容物、份量、時間等…" oninput="syncText()" hidden></textarea><div id="vomit-note-warning" class="field-warning" role="status" hidden>舊嘔吐補充與目前選項不一致，不會列入新輸出的報告。可改選「有」或按「清除」處理。</div>
             <div id="body-observations"></div><div id="legacy-health" class="v75-preview" hidden></div>
             <label class="choice-pill"><input id="follow-flag" type="checkbox" onchange="syncText()"> ⚑ 後續需持續留意（內部）</label>
@@ -506,7 +515,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 <div class="photo-box-edit ratio-43"><span>查核📷4</span><img src=""><input type="file" data-id="p35" onchange="pv(this, 'stg-p32')"></div>
             </div>
             <div class="tag-container safety-checks" style="margin-top:10px;">
-                <div class="tag-btn" onclick="tg(this)">✅玩具零食已收好</div><div class="tag-btn" onclick="tg(this)">✅電器安全巡查</div><div class="tag-btn" onclick="tg(this)">✅門窗維持原樣</div><div class="tag-btn" onclick="tg(this)">✅所有動線已依需求固定妥當</div><div class="tag-btn" onclick="tg(this)">✅除濕機已倒水</div><div id="legacy-window-tag" class="tag-btn" hidden onclick="tg(this)">✅門窗鎖閉確認</div><label class="choice-pill"><input type="checkbox" name="garbage" value="垃圾已打包帶走" onchange="syncText()"><span>✅垃圾已打包帶走</span></label>
+                <div class="tag-btn" onclick="tg(this)">✅玩具零食已收好</div><div class="tag-btn" onclick="tg(this)">✅電器安全巡查</div><div class="tag-btn" onclick="tg(this)">✅門窗維持原樣</div><div class="tag-btn" onclick="tg(this)">✅隔離門已確認關好</div><div class="tag-btn" onclick="tg(this)">✅所有動線已依需求固定妥當</div><div class="tag-btn" onclick="tg(this)">✅除濕機已倒水</div><div id="legacy-window-tag" class="tag-btn" hidden onclick="tg(this)">✅門窗鎖閉確認</div><label class="choice-pill"><input type="checkbox" name="garbage" value="垃圾已打包帶走" onchange="syncText()"><span>✅垃圾已打包帶走</span></label>
             </div>
             <fieldset class="assessment-field safety-options"><legend>💡 燈具</legend><div class="choice-row"><label class="choice-pill"><input type="radio" name="lights" value="燈具維持原樣" onchange="syncText()"><span>燈具維持原樣</span></label><label class="choice-pill"><input type="radio" name="lights" value="燈具皆已關閉" onchange="syncText()"><span>燈具皆已關閉</span></label><button type="button" class="choice-clear" onclick="clearChoice('lights')">清除</button></div></fieldset><fieldset class="assessment-field safety-options"><legend>✅環境清潔</legend><div class="choice-row">
                 <label class="choice-pill"><input type="checkbox" name="cleaning" value="已吸塵" onchange="syncText()"><span>已吸塵</span></label>
@@ -581,7 +590,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
     const STORAGE_KEY = 'lili-report-v8-live:v1:draft';
     const dbName = 'LiliReportV8Live_Working';
-    const fields = ['i-h','i-pets','i-report-name','i-other-med','i-vomit-note','i-f','i-w','i-p','i-m','i-b','i-t','i-sa','i-s'];
+    const fields = ['i-h','i-pets','i-report-name','i-manual-feed-portions','i-other-med','i-vomit-note','i-f','i-w','i-p','i-m','i-b','i-t','i-sa','i-s'];
     const observationDefs=[
       ['energy','精神活力',[
         ['活力充沛','今天活動力十足，對周遭環境保持著探索的興趣。'],
@@ -602,12 +611,28 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         ['保持距離','今天比較傾向保留自己的空間，我們也尊重孩子的步調。'],
         ['較為警戒','今天對周遭動靜較為警戒，以減少打擾的方式陪伴。']]]
     ];
-    const stoolAbnormal=new Set(['略有成形','糊狀','偏乾','稍軟','軟便','稀便','顏色偏深','顏色偏淺','色澤異常','份量偏少','份量偏多','顆粒狀','細條狀','未成形']);
-    const stoolDefs=[['moist','水分',['水分適中','偏乾','稍軟','軟便','稀便']],['color','色澤',['色澤均勻','顏色偏深','顏色偏淺','色澤異常']],['amount','份量',['份量充足','份量適中','份量偏少','份量偏多']],['shape','型態',['成形良好','略有成形','段狀','顆粒狀','細條狀','不規則狀','糊狀','未成形']]];
+    const stoolAbnormal=new Set(['略有成形','成形但稍軟','糊狀','偏乾','稍軟','軟便','稀便','顏色偏深','顏色偏淺','色澤異常','份量偏少','份量偏多','顆粒狀','細條狀','未成形']);
+    const stoolDefs=[['moist','水分',['水分適中','偏乾','稍軟','軟便','稀便']],['color','色澤',['色澤均勻','色澤不均','顏色偏深','顏色偏淺','色澤異常']],['amount','份量',['份量充足','份量適中','份量偏少','份量偏多']],['shape','型態',['成形良好','成形但稍軟','略有成形','段狀','顆粒狀','細條狀','不規則狀','糊狀','未成形']]];
     const medicalDefs=[['feed','已餵藥'],['apply','已擦藥'],['eye','已點眼藥'],['ear','已點耳藥'],['supplement','已餵保養品']];
     const bodyDefs=[['soft','軟便'],['diarrhea','腹瀉'],['straining','排便困難'],['appetite-change','食慾變化'],['skin','皮膚異常'],['discharge','眼鼻分泌物']];
     let assignments={}, legacyHealth={}, photoMoveBusy=false;
     let db, pageBlobs = {}, ready = false, revision = 0, archiveContext=null, archiveEditHook=null, archiveLock=false;
+    // Identity belongs to the bound visit, not editable browser text controls.
+    let boundIdentity=null;
+    let independentText={};
+    const independentKeys=['i-report-name','i-other-med'];
+    function restoreProtectedText(){
+        if(boundIdentity)for(const [id,value] of Object.entries(boundIdentity))document.getElementById(id).value=value;
+        for(const id of independentKeys)if(Object.hasOwn(independentText,id)&&document.getElementById(id).value!==independentText[id])document.getElementById(id).value=independentText[id];
+    }
+    function editIndependentText(input){if(!independentKeys.includes(input.id))return;independentText[input.id]=input.value;syncText();}
+    function captureIndependentText(){independentText=Object.fromEntries(independentKeys.map(id=>[id,document.getElementById(id).value]));}
+    function bindVisitIdentity(fields){boundIdentity=archiveContext?Object.freeze({'i-h':String(fields?.['i-h']??''),'i-pets':String(fields?.['i-pets']??'')}):null;restoreProtectedText();}
+    function manualFeedCount(){const n=exactQuantity(document.getElementById('i-manual-feed-portions').value);return n&&n>0?n:0;}
+    function changeManualFeed(delta){if(archiveLock||document.body.dataset.workspaceMode!=='edit')return;const n=Math.max(0,manualFeedCount()+delta);if(!Number.isSafeInteger(n))return;document.getElementById('i-manual-feed-portions').value=n?String(n):'';syncText();queueChapterNudge('food');}
+    function syncManualFeed(){const n=manualFeedCount();document.getElementById('manual-feed-count').textContent=n?n+' 份':'未記錄';document.getElementById('manual-feed-minus').disabled=!n;}
+    function syncLegacyWetSupplement(){const row=document.getElementById('legacy-wet-supplement');row.hidden=!row.querySelector('input').checked;}
+
     let legacyReportDefault=false,reportNamePolicy='';
     const photoInputs = Array.from(document.querySelectorAll('.photo-box-edit input'));
     const photoVersions = {};
@@ -692,7 +717,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const host=make('div','stool-states');
         const states=Array.isArray(data.states)&&data.states.length?data.states:[{tags:data.tags||{},note:''}];
         states.forEach(v=>addStoolState(host,v));box.append(host);
-        box.append(controlButton('＋ 新增另一種便便狀態',()=>{addStoolState(host);syncText();},'v75-add'));
+        box.append(controlButton('＋ 新增另一種便便狀態',()=>{addStoolState(host);syncText();},'v75-add stool-state-add'));
         const note=make('textarea','observation-note poop-note');note.rows=2;note.placeholder='整組補充（選填）';note.value=data.note||'';note.addEventListener('input',()=>syncText());box.append(note);
         root.append(box);numberPoopGroups();if(save)syncText();
     }
@@ -817,7 +842,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const reasons=health.observations.filter(o=>o.follow).map(o=>(o.pets.length?o.pets.join('、')+'：':'')+o.choice);
         health.body.forEach(o=>reasons.push((o.pets.length?o.pets.join('、')+'：':'')+o.label));
         if(health.vomit==='有')reasons.push((health.vomitPets.length?health.vomitPets.join('、')+'：':'')+'嘔吐');
-        const stoolMap={'偏乾':'便便偏乾','稍軟':'軟便','軟便':'軟便','糊狀':'糊狀便便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
+        const stoolMap={'偏乾':'便便偏乾','成形但稍軟':'軟便','稍軟':'軟便','軟便':'軟便','糊狀':'糊狀便便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
         groups.forEach(g=>{if(g.valid&&Number(g.count)===0)return;groupStates(g).forEach(s=>Object.values(s.tags||{}).forEach(tag=>{if(stoolMap[tag])reasons.push(stoolMap[tag]);}));});
         if(health.manualFollow)reasons.push('手動標記持續留意');return [...new Set(reasons)];
     }
@@ -852,6 +877,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const items=h.observations.filter(o=>o.phrase);
         summary.hidden=!items.length;
         if(items.length){summary.append(make('h2','','🐾 毛寶今日狀態觀察'));items.forEach(o=>summary.append(make('div','',o.label+'：'+(o.pets.length?o.pets.join('、')+'，':h.observations.filter(x=>x.key===o.key).length>1?'（尚未指定毛寶）':'')+o.phrase)));}
+        const medicalNames=[document.getElementById('i-h').value,document.getElementById('i-pets').value,reportDisplayName()].map(v=>v.trim()).filter(Boolean);
+        document.getElementById('medical-name-warning').hidden=!h.other||!medicalNames.includes(h.other);
         const lines=h.medical.map(o=>'✅ '+(o.pets.length?o.pets.join('、')+'：':'')+o.label);
         if(h.other)lines.push('其他醫囑：'+petPrefix('other-med')+h.other);
         if(h.vomit)lines.push('嘔吐觀察：'+(h.vomit==='有'?petPrefix('vomit')+'有觀察到嘔吐':'未觀察到嘔吐'));
@@ -1052,7 +1079,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     function sectionHasCare(id){
         return sectionNodes(id).some(root=>{
             const matches=selector=>[...(root.matches(selector)?[root]:[]),...root.querySelectorAll(selector)];
-            return matches('.has-photo,.tag-btn.active,input[type="radio"]:checked,input[type="checkbox"]:checked').length>0 ||
+            return matches('.has-photo,.tag-btn.active,input[type="radio"]:checked,input[type="checkbox"]:checked').length>0 || (id==='food'&&manualFeedCount()>0) ||
                 matches('textarea,input[type="text"],input[type="number"]').some(el=>el.value.trim()!=='');
         });
     }
@@ -1282,6 +1309,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         });
     }
     function captureDraft() {
+        restoreProtectedText();
         return {
             fields:Object.fromEntries([...fields.map(id => [id,document.getElementById(id).value]),...[...document.querySelectorAll('.urine-n')].map(i=>[i.id,i.value])]),
             tags:Array.from(document.querySelectorAll('.tag-btn.active')).map(x => x.innerText),
@@ -1306,7 +1334,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     }
     function applyDraft(draft) {
         fields.forEach(id=>document.getElementById(id).value=id==='i-s'?'ㄌㄌ':'');
-        assignments={};legacyHealth={};archiveContext=draft?.archiveContext||null;legacyReportDefault=false;reportNamePolicy=draft?.reportNamePolicy||'';
+        assignments={};legacyHealth={};archiveContext=draft?.archiveContext||null;boundIdentity=null;independentText={};legacyReportDefault=false;reportNamePolicy=draft?.reportNamePolicy||'';
         document.querySelectorAll('.pet-select').forEach(b=>{delete b.dataset.signature;b.replaceChildren();});
         document.querySelectorAll('.assessment-field input[type="radio"],.assessment-field input[type="checkbox"],input[name="garbage"]').forEach(i=>i.checked=false);
         document.querySelectorAll('.tag-btn').forEach(b=>b.classList.remove('active'));
@@ -1338,6 +1366,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 });
             });
         }
+        captureIndependentText();bindVisitIdentity(draft?.fields);
         syncText(false);
     }
     function addBadge(container, text) {
@@ -1359,9 +1388,10 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         if(archiveLock||document.body.dataset.workspaceMode==='sealed')return;
         const field=document.getElementById('i-report-name');
         if((field.value.trim()||legacyReportDefault)&&Object.keys(pageBlobs).length&&!confirm('恢復預設名稱會讓目前待輸出的圖片需要重新產生，確定更改？'))return;
-        legacyReportDefault=false;reportNamePolicy='area-first';field.value='';syncText();
+        legacyReportDefault=false;reportNamePolicy='area-first';field.value='';editIndependentText(field);
     }
     function syncText(save = true) {
+        restoreProtectedText();syncManualFeed();syncLegacyWetSupplement();
         const family = document.getElementById('i-h').value;
         const pet = reportDisplayName() || ' ';
         const nameField=document.getElementById('i-report-name'),defaultName=defaultReportName();
@@ -1426,8 +1456,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const foodValues=key=>Array.from(document.querySelectorAll('[data-food-group="'+key+'"] input[name="food-actions"]:checked')).map(x=>x.value);
         foodSection('抵達時剩餘量',remainingLines);
         const utensils=foodValues('utensils'); foodSection('餐具清潔',utensils.length?['✅ '+utensils.join('、')]:[]);
-        const dry=foodValues('dry'),wet=foodValues('wet');
-        foodSection('飲食照護',[dry.length?'✅ 乾飼料：'+dry.join('、'):'',wet.length?'✅ 濕食：'+wet.map(v=>v.replace(/^濕食已/,'已')).join('、'):''].filter(Boolean));
+        const dry=foodValues('dry'),wet=foodValues('wet');const portions=manualFeedCount();if(portions)dry.push('餵食器已手動出糧 '+portions+' 份');
+        foodSection('飲食照護',[dry.length?'✅ 乾飼料：'+dry.map(v=>v.replace(/^乾飼料已/,'已')).join('、'):'',wet.length?'✅ 濕食：'+wet.map(v=>v==='照護期間濕食已完食'?'照護期間已完食':v.replace(/^濕食已/,'已')).join('、'):''].filter(Boolean));
         target.hidden=target.children.length===0;
         const note = document.getElementById('i-f').value;
         document.getElementById('stg-f').innerText = note.trim() ? '補充說明：\n' + note : '';
@@ -1633,12 +1663,17 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         setTimeout(() => URL.revokeObjectURL(url),60000);
     }
 
+    for(const control of document.querySelectorAll('input[type="text"],textarea')){
+        control.setAttribute('autocomplete','off');
+        if(control.id&&!control.name)control.name='lili-field-'+control.id;
+    }
     window.liliEditor={
       ready:()=>ready, context:()=>archiveContext?structuredClone(archiveContext):null,
       busy:()=>photoMoveBusy||archiveLock||Array.from(document.querySelectorAll('.btn-gen')).some(b=>b.id.startsWith('gen-')&&b.disabled),
       onEdit:fn=>archiveEditHook=fn, revision:()=>revision,
       progress:()=>['food','water','toilet','health','interaction','environment'].map(id=>workflowNav.querySelector('[data-anchor='+id+']').dataset.reportState||'pending'),
       capture:()=>structuredClone(captureDraft()), roster:()=>roster(), observationIssues,
+      protectVisitIdentity(fields){bindVisitIdentity(fields);syncText(false);},
       setWorkspaceMode(mode){if(document.body.dataset.workspaceMode!==mode)closeOutputDrawer();document.body.dataset.workspaceMode=mode;refreshDrawerOutputs();},
       freeze(flag){archiveLock=flag;if(flag)closeOutputDrawer();document.querySelectorAll('.editor-section:not(#archive-panel),#workflow-nav').forEach(e=>e.inert=flag);photoInputs.forEach(i=>i.disabled=flag||!ready);refreshDrawerOutputs();},
       async setIdentity(name,pets){
@@ -1647,7 +1682,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         const draft=captureDraft();if(draft.fields['i-h']!==name||draft.fields['i-pets']!==pets)draft.fields['i-report-name']='';
         draft.fields['i-h']=name;draft.fields['i-pets']=pets;
         await writeDB('state',store=>store.put(draft,'draft'));
-        document.getElementById('i-h').value=name;document.getElementById('i-pets').value=pets;document.getElementById('i-report-name').value=draft.fields['i-report-name']||'';
+        document.getElementById('i-h').value=name;document.getElementById('i-pets').value=pets;document.getElementById('i-report-name').value=draft.fields['i-report-name']||'';captureIndependentText();
         try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}
         invalidate(true);syncText(false);
       },
@@ -1660,7 +1695,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
       },
       async settle(){await Promise.allSettled([...pendingPhotos]);},
       async photos(){await this.settle();const photos=await readAllPhotos();validatePhotoKeys(Object.keys(photos));return photos;},
-      async setContext(context){const draft={...captureDraft(),archiveContext:context};await writeDB('state',s=>s.put(draft,'draft'));archiveContext=context;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}syncText(false);},
+      async setContext(context){const draft={...captureDraft(),archiveContext:context};await writeDB('state',s=>s.put(draft,'draft'));archiveContext=context;bindVisitIdentity(draft.fields);try{localStorage.setItem(STORAGE_KEY,JSON.stringify(draft));}catch{}syncText(false);},
       async replace(draft,photos={},reports={}){
         if(!archiveLock||!ready)throw Error('工作區尚未鎖定');
         await this.settle();
@@ -1696,7 +1731,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-37',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-38',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1737,7 +1772,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.32');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.33');}
  }
  function watch(worker){
   if(!worker)return;
