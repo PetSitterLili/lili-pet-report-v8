@@ -170,7 +170,7 @@ export function healthHistory(family,visits,{periodId=null}={}){
   for(const o of h.medical||[])if(o.label)add('medical',o.key,'醫囑執行',o.label,'',o.petRefs,o.pets);
   for(const o of h.body||[])if(o.label||o.note)add('body',o.key,'身體觀察',o.label,o.note,o.petRefs,o.pets,{follow:true});
   if(clean(h.other))add('medical','other','其他醫囑',h.other,'',h.otherPetRefs,h.otherPets);
-  if(clean(h.vomit)||clean(h.vomitNote))add('vomit','vomit','嘔吐觀察',h.vomit,h.vomitNote,h.vomitPetRefs,h.vomitPets,{follow:h.vomit==='有'});
+  if(clean(h.vomit)||clean(h.vomitNote))add('vomit','vomit','嘔吐觀察',h.vomit,[clean(h.vomitNote),h.vomit==='有'&&h.vomitCleaned?'嘔吐物已清理':''].filter(Boolean).join('；'),h.vomitPetRefs,h.vomitPets,{follow:h.vomit==='有'});
   if(clean(v.draft?.fields?.['i-m']))add('note','note','補充說明',v.draft.fields['i-m'],'',h.notePetRefs,h.notePets);
   if(h.manualFollow)add('follow','manual','持續留意','手動標記','','',[],{follow:true});
   for(const reason of flags.unclassified)add('follow','legacy-flag','原紀錄提醒（未分類）',reason,'',[],[],{follow:true,unassignedGroup:true});
