@@ -241,11 +241,13 @@ export function excretionHistory(family,visits,{periodId=null}={}){
   }).filter(g=>g.quantity.raw||clean(g.legacyLocation)||clean(g.note)||g.states.length);
   const urine=urineGroupsFromDraft(draft).map((g,i)=>({number:i+1,quantity:measure(g.raw,exact(g.raw)),sizes:g.sizes}));
   const note=String(fields['i-p']??''),legacy=String(draft.legacyHealth?.toilet??choices.find(c=>Array.isArray(c)&&c[0]==='toilet')?.[1]??''),followReasons=historyFollowReasons(draft).excretion;
+  // Litter-area maintenance is a care action, not evidence of stool or urine.
+  const maintenance=[...new Set(choices.filter(c=>Array.isArray(c)&&c[0]==='toilet-actions'&&typeof c[1]==='string'&&clean(c[1])).map(c=>c[1]))];
   const hasData=!!(stool.length||urine.length||clean(note)||clean(legacy)||followReasons.length);
   if(hasData)recordedJournals++;
   const key=v.areaId||'single-area';
   if(!areas.has(key))areas.set(key,{key,areaId:v.areaId||null,name:v.areaId?(roster.get(v.areaId)||v.areaName||'原區域'):'一般單區',rows:[]});
-  areas.get(key).rows.push({visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',createdAt:v.createdAt||'',areaName:v.areaName||'',stool,urine,stoolTotal:totals(stool),urineTotal:totals(urine),note,legacy,followReasons,hasData});
+  areas.get(key).rows.push({visitId:v.id,outingId:v.outingId||null,periodId:v.periodId,date:v.date,visitLabel:v.visitLabel||'',createdAt:v.createdAt||'',areaName:v.areaName||'',stool,urine,stoolTotal:totals(stool),urineTotal:totals(urine),note,legacy,followReasons,maintenance,hasData});
  }
  const rank=new Map((family.areas||[]).map((a,i)=>[a.id,i]));
  return {areas:[...areas.values()].sort((a,b)=>(rank.get(a.key)??Number.MAX_SAFE_INTEGER)-(rank.get(b.key)??Number.MAX_SAFE_INTEGER)||a.name.localeCompare(b.name,'zh-Hant')||a.key.localeCompare(b.key)),completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
