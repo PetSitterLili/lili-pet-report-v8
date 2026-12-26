@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="denicon.png">
-    <title>ㄌㄌ照護日誌 V8.0.35｜正式照護日誌</title>
+    <title>ㄌㄌ照護日誌 V8.0.36｜正式照護日誌</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
     <style>
@@ -376,7 +376,14 @@
         .manual-feed-row button {min-height:40px;padding:8px 12px}
         .manual-feed-count {font-weight:700;min-width:4em;text-align:center}
         .medical-note {width:100%;flex:1;min-width:110px;min-height:42px;margin:0;padding:7px;resize:vertical}
-        #legacy-wet-supplement[hidden],#vomit-cleanup[hidden] {display:none!important}
+        #legacy-wet-supplement[hidden],#vomit-cleanup[hidden],#pet-remaining-toggle[hidden],#pet-remaining-rows[hidden],#shared-remaining-label[hidden] {display:none!important}
+        #pet-remaining-toggle {margin-top:8px;min-height:36px;color:var(--m-purple);background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;box-shadow:none;padding:5px 3px;font:inherit;font-size:13px;cursor:pointer}
+        #shared-remaining-label {display:block;font-size:12px;color:var(--m-purple-light)}
+        #pet-remaining-rows {display:grid;gap:7px;margin-top:6px}
+        .pet-remaining-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px;padding:9px;border:1px solid #E6DED0;border-radius:10px;background:var(--m-bg)}
+        .pet-remaining-row strong {grid-column:1/-1;overflow-wrap:anywhere;font-size:14px;color:var(--m-purple)}
+        .pet-remaining-row label {min-width:0;display:grid;gap:4px;font-size:12px;color:var(--m-purple-light)}
+        .pet-remaining-row select {box-sizing:border-box;width:100%;min-width:0;margin:0;min-height:39px;padding:6px;font:inherit;font-size:13px}
         #medical-name-warning {color:#8C5A30;font-size:12px;margin:6px 0}
     </style>
 </head>
@@ -386,7 +393,7 @@
         <p>The Pet Sitter Lili</p>
     </div>
     <nav id="workflow-nav" aria-label="照護區域快速跳轉"><button type="button" id="workflow-back" aria-label="返回上一個照護區域">返回</button><button type="button" data-anchor="basic">基本</button><button type="button" data-anchor="food">飲食</button><button type="button" data-anchor="water">飲水</button><button type="button" data-anchor="toilet">排泄</button><button type="button" data-anchor="health">健康</button><button type="button" data-anchor="interaction">互動</button><button type="button" data-anchor="environment">環境</button><button type="button" data-anchor="output">輸出</button></nav>
-<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.35</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto;font-size:12px;color:#75634C"><span id="v8-update-status" role="status">目前版本 V8.0.36</span><button type="button" id="v8-update" style="border:1px solid #D9CDB9;border-radius:9px;background:#F3EDE3;color:#75634C;padding:6px 12px;font:inherit">檢查更新</button></div>
 <div id="v8-install-panel" hidden style="margin:8px auto;max-width:500px;padding:8px;text-align:center;"><button id="v8-install" type="button" style="border:1px solid #D9CDB9;border-radius:12px;background:#F3EDE3;color:#75634C;padding:9px 18px;font:inherit">安裝 ㄌㄌ日誌 V8</button></div>
 <script>
 (()=>{let installEvent=null;const panel=document.getElementById('v8-install-panel'),button=document.getElementById('v8-install');
@@ -424,7 +431,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
                 <div class="photo-box-edit"><span>📷9</span><img src=""><input type="file" data-id="p41" aria-label="選擇照片 9" onchange="pv(this, 'stg-p1')"></div>
                 <div class="photo-box-edit"><span>📷10</span><img src=""><input type="file" data-id="p42" aria-label="選擇照片 10" onchange="pv(this, 'stg-p1')"></div>
             </div>
-            <fieldset class="assessment-field food-category"><legend>① 抵達時剩餘量</legend><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="food-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('food-remaining')">清除</button></div><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="can-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('can-remaining')">清除</button></div></fieldset>
+            <fieldset class="assessment-field food-category"><legend>① 抵達時剩餘量</legend><span id="shared-remaining-label" hidden>未指定毛寶（選填）</span><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="food-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="food-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('food-remaining')">清除</button></div><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="radio" name="can-remaining" value="已吃完" onchange="syncText()"><span>已吃完</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="極少量" onchange="syncText()"><span>極少量</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="中等" onchange="syncText()"><span>中等</span></label><label class="choice-pill"><input type="radio" name="can-remaining" value="偏多" onchange="syncText()"><span>偏多</span></label><button type="button" class="choice-clear" onclick="clearChoice('can-remaining')">清除</button></div><button id="pet-remaining-toggle" type="button" aria-expanded="false" aria-controls="pet-remaining-rows" hidden onclick="togglePetRemaining()">＋ 依毛寶分開記錄</button><div id="pet-remaining-rows" hidden></div></fieldset>
 <fieldset class="assessment-field food-category" data-food-group="utensils"><legend>② 餐具與飲食區清潔維護</legend><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已洗碗" onchange="syncText()"><span>已洗碗</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="已擦乾" onchange="syncText()"><span>已擦乾</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="碗架已擦拭整理" onchange="syncText()"><span>碗架已擦拭整理</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器機身已擦拭" onchange="syncText()"><span>餵食器機身已擦拭</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器出糧口已擦拭" onchange="syncText()"><span>餵食器出糧口已擦拭</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="飲食區周遭已清潔整理" onchange="syncText()"><span>飲食區周遭已清潔整理</span></label></div></fieldset>
 <fieldset class="assessment-field food-category"><legend>③ 飲食照護</legend><div data-food-group="dry"><span class="food-subheading">乾飼料</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新飼料" onchange="syncText()"><span>已給新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="洗碗後已把原本飼料移回蓋在上方" onchange="syncText()"><span>洗碗後已將原飼料移回（置於上方）</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已補充新飼料" onchange="syncText()"><span>餵食器已補充新飼料</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="餵食器已確認飼料充足" onchange="syncText()"><span>餵食器已確認飼料充足</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="乾飼料已加情緒保養品" onchange="syncText()"><span>乾飼料已加情緒保養品</span></label></div><div class="manual-feed-row"><button type="button" class="v75-small" id="manual-feed-add" onclick="changeManualFeed(1)">＋ 餵食器手動出糧</button><button type="button" class="v75-small" id="manual-feed-minus" aria-label="減少一份手動出糧" onclick="changeManualFeed(-1)" disabled>−</button><span class="manual-feed-count" id="manual-feed-count" aria-live="polite">未記錄</span><input type="hidden" id="i-manual-feed-portions"></div></div><div data-food-group="wet"><span class="food-subheading">濕食</span><div class="choice-row"><label class="choice-pill"><input type="checkbox" name="food-actions" value="已給新濕食" onchange="syncText()"><span>已給新濕食</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加水" onchange="syncText()"><span>濕食已加水</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加益生菌" onchange="syncText()"><span>濕食已加益生菌</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加排毛粉" onchange="syncText()"><span>濕食已加排毛粉</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="濕食已加情緒保養品" onchange="syncText()"><span>濕食已加情緒保養品</span></label><label class="choice-pill"><input type="checkbox" name="food-actions" value="照護期間濕食已完食" onchange="syncText()"><span>照護期間濕食已完食</span></label><label class="choice-pill" id="legacy-wet-supplement" hidden><input type="checkbox" name="food-actions" value="濕食已加保養品" onchange="syncText()"><span>濕食已加保養品</span></label></div></div></fieldset>
             <textarea id="i-f" rows="2" placeholder="補充說明，例如保養品名稱、份量…" oninput="syncText()"></textarea>
@@ -647,6 +654,43 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     }
     function cleanNames(value){return [...new Set(String(value||'').split('、').map(x=>x.trim()).filter(Boolean))];}
     function roster(){const explicit=document.getElementById('i-pets').value.trim(),family=document.getElementById('i-h').value;return cleanNames(explicit||(family.includes('、')?family:''));}
+    const foodRemainingOptions=['已吃完','極少量','中等','偏多'];
+    let petRemainingExpanded=false;
+    function collectPetRemaining(){
+        return Array.from(document.querySelectorAll('#pet-remaining-rows .pet-remaining-row')).map(row=>({
+            name:row.dataset.petName,dry:row.querySelector('[data-remaining-kind="dry"]').value,wet:row.querySelector('[data-remaining-kind="wet"]').value
+        })).filter(row=>row.name&&(row.dry||row.wet));
+    }
+    function buildPetRemaining(entries=[]){
+        const saved=(Array.isArray(entries)?entries:[]).filter(v=>v&&typeof v.name==='string'&&v.name.trim()&&(v.dry||v.wet));
+        const root=document.getElementById('pet-remaining-rows');root.replaceChildren();
+        const names=[...new Set([...roster(),...saved.map(v=>v.name)])];
+        for(const name of names){
+            const row=make('div','pet-remaining-row');row.dataset.petName=name;row.append(make('strong','',name));
+            const old=saved.find(v=>v.name===name)||{};
+            for(const [key,labelText] of [['dry','乾飼料'],['wet','濕食']]){
+                const label=make('label','',labelText),select=make('select');select.dataset.remainingKind=key;select.setAttribute('aria-label',name+' '+labelText+'剩餘量');
+                for(const value of [...new Set(['',...foodRemainingOptions,...(typeof old[key]==='string'&&old[key]?[old[key]]:[])])]){
+                    const option=make('option','',value||'未記錄');option.value=value;select.append(option);
+                }
+                select.value=typeof old[key]==='string'?old[key]:'';select.addEventListener('change',()=>{if(!archiveLock&&document.body.dataset.workspaceMode==='edit'){syncText();queueChapterNudge('food');}});
+                label.append(select);row.append(label);
+            }
+            root.append(row);
+        }
+    }
+    function syncPetRemaining(){
+        const count=collectPetRemaining().length,available=roster().length>1||count>0,button=document.getElementById('pet-remaining-toggle');
+        button.hidden=!available;button.setAttribute('aria-expanded',String(available&&petRemainingExpanded));
+        button.textContent=(petRemainingExpanded?'收合毛寶剩食紀錄':'＋ 依毛寶分開記錄')+(count?'（'+count+' 位已記錄）':'');
+        document.getElementById('pet-remaining-rows').hidden=!available||!petRemainingExpanded;
+        document.getElementById('shared-remaining-label').hidden=!available||(!petRemainingExpanded&&!count);
+    }
+    function togglePetRemaining(){
+        if(archiveLock||document.body.dataset.workspaceMode!=='edit')return;
+        if(!petRemainingExpanded)buildPetRemaining(collectPetRemaining());
+        petRemainingExpanded=!petRemainingExpanded;syncPetRemaining();
+    }
     function selectedPets(key){return Array.isArray(assignments[key])?assignments[key]:[];}
     function petPrefix(key){const names=selectedPets(key);return names.length?names.join('、')+'：':'';}
     function assignmentActive(key){
@@ -1082,7 +1126,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     function sectionHasCare(id){
         return sectionNodes(id).some(root=>{
             const matches=selector=>[...(root.matches(selector)?[root]:[]),...root.querySelectorAll(selector)];
-            return matches('.has-photo,.tag-btn.active,input[type="radio"]:checked,input[type="checkbox"]:checked').length>0 || (id==='food'&&manualFeedCount()>0) ||
+            return matches('.has-photo,.tag-btn.active,input[type="radio"]:checked,input[type="checkbox"]:checked').length>0 || (id==='food'&&(manualFeedCount()>0||collectPetRemaining().length>0)) ||
                 matches('textarea,input[type="text"],input[type="number"]').some(el=>el.value.trim()!=='');
         });
     }
@@ -1313,7 +1357,9 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
     }
     function captureDraft() {
         restoreProtectedText();
+        const foodRemainingByPet=collectPetRemaining();
         return {
+            ...(foodRemainingByPet.length?{foodRemainingByPet}:{}),
             fields:Object.fromEntries([...fields.map(id => [id,document.getElementById(id).value]),...[...document.querySelectorAll('.urine-n')].map(i=>[i.id,i.value])]),
             tags:Array.from(document.querySelectorAll('.tag-btn.active')).map(x => x.innerText),
             choices:Array.from(document.querySelectorAll('.assessment-field input:checked, input[name="garbage"]:checked')).filter(x=>x.name&&!x.dataset.stoolField).map(x => [x.name,x.value]),
@@ -1370,6 +1416,8 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             });
         }
         captureIndependentText();bindVisitIdentity(draft?.fields);
+        buildPetRemaining(draft?.foodRemainingByPet);
+        petRemainingExpanded=collectPetRemaining().length>0;
         syncText(false);
     }
     function addBadge(container, text) {
@@ -1394,7 +1442,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
         legacyReportDefault=false;reportNamePolicy='area-first';field.value='';editIndependentText(field);
     }
     function syncText(save = true) {
-        restoreProtectedText();syncManualFeed();syncLegacyWetSupplement();
+        restoreProtectedText();syncManualFeed();syncLegacyWetSupplement();syncPetRemaining();
         const family = document.getElementById('i-h').value;
         const pet = reportDisplayName() || ' ';
         const nameField=document.getElementById('i-report-name'),defaultName=defaultReportName();
@@ -1455,7 +1503,9 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
             for(const text of lines){const div=document.createElement('div');div.textContent=text;section.appendChild(div);}
             target.appendChild(section);
         }
-        const remainingLines=[['乾飼料','food-remaining'],['濕食','can-remaining']].map(([label,key])=>{const v=chosen(key);return v?label+'：'+v:'';}).filter(Boolean);
+        const byPet=collectPetRemaining();
+        const remainingLines=[['乾飼料','food-remaining'],['濕食','can-remaining']].map(([label,key])=>{const v=chosen(key);return v?(byPet.length?'未指定毛寶・':'')+label+'：'+v:'';}).filter(Boolean);
+        for(const item of byPet)remainingLines.push(item.name+'：'+[item.dry?'乾飼料 '+item.dry:'',item.wet?'濕食 '+item.wet:''].filter(Boolean).join('、'));
         const foodValues=key=>Array.from(document.querySelectorAll('[data-food-group="'+key+'"] input[name="food-actions"]:checked')).map(x=>x.value);
         foodSection('抵達時剩餘量',remainingLines);
         const utensils=foodValues('utensils');const extendedCleaning=utensils.some(v=>v!=='已洗碗'&&v!=='已擦乾'); foodSection(extendedCleaning?'餐具與飲食區清潔維護':'餐具清潔',utensils.length?['✅ '+utensils.join('、')]:[]);
@@ -1735,7 +1785,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
 <script>
 (()=> {
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
- const expected='lili-report-v8-independent-shell-40',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
+ const expected='lili-report-v8-independent-shell-41',button=document.getElementById('v8-update'),label=document.getElementById('v8-update-status');
  let reg,checking=false,applying=false,interacted=false,pendingReload=false,timeout,autoTimer;
  const hadController=!!navigator.serviceWorker.controller;
  const note=t=>label.textContent=t;
@@ -1776,7 +1826,7 @@ window.addEventListener('appinstalled',()=>{installEvent=null;panel.hidden=true;
   if(reg.waiting||(v&&v!==expected)){
    button.textContent='更新至新版';note('已有新版・照護暫存保留');
    clearTimeout(autoTimer);if(!interacted&&!document.hidden)autoTimer=setTimeout(()=>apply(false),700);
-  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.35');}
+  }else if(!reg.installing){button.textContent='檢查更新';note('目前版本 V8.0.36');}
  }
  function watch(worker){
   if(!worker)return;
