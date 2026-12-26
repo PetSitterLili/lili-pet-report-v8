@@ -75,6 +75,7 @@ function describeRecord(kind,record){
  if(counts.length)lines.push('便便：'+counts.map(g=>[g.location,String(g.count??'').trim()||'數量未填',...(g.states?.length?g.states:[{tags:g.tags||{}}]).map(st=>[...Object.values(st.tags||{}),st.note].filter(Boolean).join('、')),g.note].filter(Boolean).join('；')).join('｜'));
  const urine=urineGroupsFromDraft(d);if(urine.length)lines.push('尿塊：'+urine.map(g=>[g.raw||'數量未填',...g.sizes].join('；')).join('｜'));
  for(const [k,label] of [['i-f','飲食'],['i-w','飲水'],['i-p','排泄補充'],['i-m','健康補充'],['i-b','互動'],['i-t','小語'],['i-sa','環境補充']])if(fields[k])lines.push(label+'：'+fields[k]);
+ for(const r of d.foodRemainingByPet||[])if(r.name&&(r.dry||r.wet))lines.push(r.name+'・抵達時剩餘量：'+[r.dry?'乾飼料 '+r.dry:'',r.wet?'濕食 '+r.wet:''].filter(Boolean).join('、'));
  const portions=String(fields['i-manual-feed-portions']??'').trim();if(/^\d+$/.test(portions)&&Number(portions)>0)lines.push('乾飼料：餵食器已手動出糧 '+portions+' 份');
  if(fields['i-report-name']?.trim())lines.push('本次日誌顯示名稱：'+fields['i-report-name']);
  const choices=(d.choices||[]).filter(x=>!/^urine-size-\d+$/.test(x[0])).map(x=>x[1]).filter(Boolean);if(choices.length)lines.push('已選項目：'+choices.join('、'));
@@ -210,7 +211,7 @@ function contextFor(v){return visitContext(v);}
 function emptyDraft(f=null,v=null){return {schema:75,reportNamePolicy:'area-first',fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-report-name':'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
 async function unassignedHasCareData(){
  const d=E.capture(),h=d.health||{};
- return Object.entries(d.fields).some(([k,v])=>!['i-s','i-h','i-pets','i-report-name'].includes(k)&&String(v).trim())||d.tags.length||d.choices.length||d.stoolGroups.some(stoolGroupHasData)||h.manualFollow||h.observations?.length||h.medical?.length||h.body?.length||!!h.vomit||!!h.other||Object.values(d.petAssignments||{}).some(v=>Array.isArray(v)&&v.length)||Object.keys(d.legacyHealth).length||Object.keys(await E.photos()).length>0;
+ return Object.entries(d.fields).some(([k,v])=>!['i-s','i-h','i-pets','i-report-name'].includes(k)&&String(v).trim())||d.tags.length||d.choices.length||d.foodRemainingByPet?.length||d.stoolGroups.some(stoolGroupHasData)||h.manualFollow||h.observations?.length||h.medical?.length||h.body?.length||!!h.vomit||!!h.other||Object.values(d.petAssignments||{}).some(v=>Array.isArray(v)&&v.length)||Object.keys(d.legacyHealth).length||Object.keys(await E.photos()).length>0;
 }
 async function legacyUnassignedHasData(){return !!E.capture().fields['i-report-name']?.trim()||await unassignedHasCareData();}
 async function legacyRecovery(){
@@ -243,6 +244,7 @@ function comparableDraft(draft){
   if(g.valid===undefined)g.valid=/^\d+$/.test(String(g.count??'').trim())&&Number.isSafeInteger(Number(g.count));
   if(!g.tags)g.tags={};
  }
+ if(d?.foodRemainingByPet?.length===0)delete d.foodRemainingByPet;
  if(d?.health){if(!d.health.vomitNote?.trim())delete d.health.vomitNote;for(const b of d.health.body||[])if(!b.note?.trim())delete b.note;}
  return cleanComparable(d);
 }
