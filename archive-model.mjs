@@ -89,6 +89,17 @@ export function outingProgress(visits){
  const rows=[...groups.values()].map(g=>({...g,completed:g.records.filter(careComplete).length,outputReady:g.records.filter(v=>v.renderState==='ready').length}));
  return {started:rows.length,completed:rows.filter(g=>g.completed===g.expected).length,journals:visits.length,completedJournals:visits.filter(careComplete).length,outputReadyJournals:visits.filter(v=>v.renderState==='ready').length,pendingOutputJournals:visits.filter(v=>v.status==='completed'&&v.renderState!=='ready').length,groups:rows};
 }
+// A whole outing is one visit, even if it has several independently completed areas.
+export function finalVisitReminder(period,visits,current){
+ if(!current||current.periodId!==period.id||current.familyId!==period.familyId||careComplete(current)||!Number.isSafeInteger(period.expectedVisits)||period.expectedVisits<1)return null;
+ const scope=visits.filter(v=>!v.removedAt&&v.familyId===period.familyId&&v.periodId===period.id);
+ const before=outingProgress(scope),key=current.outingId||current.id,group=before.groups.find(g=>g.key===key);
+ if(!group||group.completed!==group.expected-1||group.records.length!==group.expected||!group.records.some(v=>v.id===current.id))return null;
+ if(before.groups.some(g=>g.key!==key&&g.completed!==g.expected))return null;
+ if(before.completed+1!==period.expectedVisits)return null;
+ const lastDate=period.serviceDates?.at(-1)||period.end;
+ return {completed:before.completed+1,expected:period.expectedVisits,confirmed:current.date===lastDate,lastDate};
+}
 // Read-only history presentation; IDs, not dates or labels, determine outing identity.
 export function historyByDate(visits,{familyId,periodId,today=localDate()}={}){
  const scope=visits.filter(v=>!v.removedAt&&(!familyId||v.familyId===familyId)&&(!periodId||v.periodId===periodId));
@@ -125,7 +136,7 @@ export function attachPetIds(draft,family,previousDraft=null){
  return result;
 }
 // Preserve saved follow-up reasons; route only when supported by their original source.
-const stoolFollowMap={'偏乾':'便便偏乾','稍軟':'軟便','軟便':'軟便','糊狀':'糊狀便便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
+const stoolFollowMap={'偏乾':'便便偏乾','成形但稍軟':'軟便','稍軟':'軟便','軟便':'軟便','糊狀':'糊狀便便','稀便':'腹瀉','色澤異常':'便便色澤異常','份量偏少':'便便份量偏少'};
 const namedReason=(names,reason)=>(Array.isArray(names)&&names.length?names.join('、')+'：':'')+reason;
 export function historyFollowReasons(draft={}){
  const h=draft.health||{},health=new Set(),stool=new Set();
