@@ -80,7 +80,7 @@ function describeRecord(kind,record){
  const choices=(d.choices||[]).filter(x=>!/^urine-size-\d+$/.test(x[0])).map(x=>x[1]).filter(Boolean);if(choices.length)lines.push('已選項目：'+choices.join('、'));
  const obs=(h.observations||[]).map(o=>o.label+'：'+o.choice+(o.phrase?'，'+o.phrase:'')+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(obs.length)lines.push(...obs);
  const med=(h.medical||[]).map(o=>o.label+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(h.other)med.push(h.other);if(med.length)lines.push('醫囑：'+med.join('、'));
- const body=(h.body||[]).map(o=>o.label+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(h.vomit)body.push('嘔吐：'+h.vomit);if(body.length)lines.push('健康：'+body.join('、'));
+ const body=(h.body||[]).map(o=>o.label+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(h.vomit)body.push('嘔吐：'+h.vomit);if(h.vomit==='有'&&h.vomitCleaned)body.push('嘔吐物已清理');if(body.length)lines.push('健康：'+body.join('、'));
  if(d.tags?.length)lines.push('環境：'+d.tags.join('、'));if(d.followReasons?.length)lines.push('需留意：'+d.followReasons.join('、'));
  lines.push('照片 '+Object.keys(record.photos||{}).length+' 張・高清報告 '+Object.keys(record.reports||{}).length+' 張');
  return lines;
