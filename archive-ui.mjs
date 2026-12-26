@@ -1,4 +1,4 @@
-import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,careComplete,historyByDate,healthHistory,excretionHistory,historyOrdinals,stoolGroupsFromDraft,stoolGroupHasData,urineGroupsFromDraft} from './archive-model.mjs';
+import {newFamily,editFamily,newPeriod,newVisit,localDate,namesFromText,buildSnapshot,reportReady,verifyParents,periodAllowsDate,makeAreas,newOuting,visitContext,sameVisitIdentity,sameOuting,outingProgress,finalVisitReminder,careComplete,historyByDate,healthHistory,excretionHistory,historyOrdinals,stoolGroupsFromDraft,stoolGroupHasData,urineGroupsFromDraft} from './archive-model.mjs';
 import {openArchive} from './archive-store.mjs';
 import {DriveVault,requestGoogleToken,AuthRequired} from './drive-vault.mjs';
 import {SyncEngine} from './archive-sync.mjs';
@@ -6,7 +6,7 @@ import {CLIENT_ID,VAULT_MODE} from './drive-config.mjs';
 const E=window.liliEditor,panel=document.getElementById('archive-panel'),completeBtn=document.getElementById('archive-complete'),nextBtn=document.getElementById('archive-next');
 const el=(tag,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x;};
 const button=(text,fn,primary=false)=>{const b=el('button',text,'archive-button'+(primary?' primary':''));b.type='button';b.onclick=()=>run(fn);return b;};
-const input=(type,id,placeholder='',value='')=>{const x=el('input');x.type=type;x.id=id;x.placeholder=placeholder;x.value=value;x.setAttribute('aria-label',placeholder);return x;};
+const input=(type,id,placeholder='',value='')=>{const x=el('input');x.type=type;x.id=id;x.placeholder=placeholder;x.value=value;x.setAttribute('aria-label',placeholder);if(type==='text'||type==='search'){x.name='lili-archive-'+id;x.autocomplete='off';}return x;};
 const line=(...children)=>{const d=el('div','','archive-line');d.append(...children);return d;};
 const card=(...children)=>{const d=el('div','','archive-card');d.append(...children);return d;};
 const cap=t=>el('p',t,'archive-caption');
@@ -75,6 +75,7 @@ function describeRecord(kind,record){
  if(counts.length)lines.push('便便：'+counts.map(g=>[g.location,String(g.count??'').trim()||'數量未填',...(g.states?.length?g.states:[{tags:g.tags||{}}]).map(st=>[...Object.values(st.tags||{}),st.note].filter(Boolean).join('、')),g.note].filter(Boolean).join('；')).join('｜'));
  const urine=urineGroupsFromDraft(d);if(urine.length)lines.push('尿塊：'+urine.map(g=>[g.raw||'數量未填',...g.sizes].join('；')).join('｜'));
  for(const [k,label] of [['i-f','飲食'],['i-w','飲水'],['i-p','排泄補充'],['i-m','健康補充'],['i-b','互動'],['i-t','小語'],['i-sa','環境補充']])if(fields[k])lines.push(label+'：'+fields[k]);
+ const portions=String(fields['i-manual-feed-portions']??'').trim();if(/^\d+$/.test(portions)&&Number(portions)>0)lines.push('乾飼料：餵食器已手動出糧 '+portions+' 份');
  if(fields['i-report-name']?.trim())lines.push('本次日誌顯示名稱：'+fields['i-report-name']);
  const choices=(d.choices||[]).filter(x=>!/^urine-size-\d+$/.test(x[0])).map(x=>x[1]).filter(Boolean);if(choices.length)lines.push('已選項目：'+choices.join('、'));
  const obs=(h.observations||[]).map(o=>o.label+'：'+o.choice+(o.phrase?'，'+o.phrase:'')+(o.pets?.length?'（'+o.pets.join('、')+'）':''));if(obs.length)lines.push(...obs);
@@ -197,6 +198,14 @@ function updateButtons(){completeBtn.disabled=!store||busy||!E.context()||sealed
 function displayError(e){const t='未完成：'+(e?.message||e)+'；現有本機資料保留';setStatus(t,'🔴');notify(t,true);}
 function nameLocks(){const c=E.context();completeBtn.textContent=c?.outingId?'完成此區・輸出三頁':'完成本次照護・本機歸檔';manualComplete.hidden=!c?.outingId||sealed();document.getElementById('i-h').readOnly=!!c;document.getElementById('i-pets').readOnly=!!c;E.setWorkspaceMode(workspaceMode());if(!locationBar.hidden)updateContextBanner();}
 function activeNames(f){return f.pets.filter(p=>p.active).map(p=>p.name);}
+function visitIdentityFields(v){const fields=v?.draft?.fields||{};return {'i-h':String(fields['i-h']??''),'i-pets':String(fields['i-pets']??'')};}
+function protectVisitIdentity(v){E.protectVisitIdentity(visitIdentityFields(v));}
+function verifyVisitTextIdentity(draft,visit){
+ const expected=visitIdentityFields(visit);
+ if(!visit.draft)return;
+ for(const key of Object.keys(expected))if(String(draft.fields?.[key]??'')!==expected[key])throw Error('本次照護的家庭身分文字異常，原紀錄保留，請重新開啟趟次');
+}
+
 function contextFor(v){return visitContext(v);}
 function emptyDraft(f=null,v=null){return {schema:75,reportNamePolicy:'area-first',fields:{'i-h':f?.name||'','i-pets':f?activeNames(f).join('、'):'','i-report-name':'','i-s':'ㄌㄌ'},tags:[],choices:[],stoolGroups:[],health:{observations:[],medical:[],body:[],manualFollow:false},petAssignments:{},legacyHealth:{},followReasons:[],archiveContext:v?contextFor(v):null};}
 async function unassignedHasCareData(){
@@ -225,7 +234,7 @@ function cleanComparable(value){
 }
 function comparableDraft(draft){
  const d=structuredClone(draft);
- if(d?.fields)for(const key of ['i-report-name','i-vomit-note','note-body-soft','note-body-diarrhea','note-body-straining','note-body-appetite-change','note-body-skin','note-body-discharge'])if(!d.fields[key]?.trim())delete d.fields[key];
+ if(d?.fields)for(const key of ['i-report-name','i-manual-feed-portions','i-vomit-note','note-body-soft','note-body-diarrhea','note-body-straining','note-body-appetite-change','note-body-skin','note-body-discharge'])if(!d.fields[key]?.trim())delete d.fields[key];
  // Removing an unused placeholder is a display migration, not an edit.
  if(d?.fields)for(const key of Object.keys(d.fields))if(/^urine-count-\d+$/.test(key)&&!String(d.fields[key]??'').trim())delete d.fields[key];
  if(d){d.stoolGroups=stoolGroupsFromDraft(d);if(d.fields)delete d.fields['poop-count'];}
@@ -249,13 +258,20 @@ async function saveCurrent(complete=false,force=false,manual=false){
  const existing=await store.get('visits',ctx.id);
  if(existing&&working&&existing.revision!==working.revision)throw Error('另一個視窗已修改此趟次，請勿覆蓋');
  if(!existing&&(!working||working.id!==ctx.id))throw Error('找不到工作中的趟次');
- const visit=existing||working;verifyParents(visit,f,p);if(!sameVisitIdentity(visit,ctx))throw Error('工作區歸屬不一致，拒絕保存');
+ const visit=existing||working;verifyParents(visit,f,p);if(!sameVisitIdentity(visit,ctx))throw Error('工作區歸屬不一致，拒絕保存');verifyVisitTextIdentity(snapshotDraft,visit);
  if(E.revision()!==startRev){if(complete)throw Error('保存期間內容已變更，請重試');schedule();return working;}
  const unchanged=sameSnapshot(snapshotDraft,photos,existing);
  const newlyRendered=Object.keys(E.reports()).some(n=>!(existing?.reports?.[n] instanceof Blob));
  if(unchanged&&(completedReady(existing)||(!complete&&!manual&&!newlyRendered))){working=existing;dirty=false;E.restoreReports(existing.reports);return existing;}
  if(completedReady(existing)&&!complete)throw Error('已完成日誌有未確認修改；請先確認更正或保留原成品');
  let reports=E.reports();
+ if(!careComplete(visit)&&(complete||manual||(visit.outingId&&reportReady(reports)))){
+  const notice=finalVisitReminder(p,await store.visitsFor(ctx.familyId,ctx.periodId),visit);
+  if(notice){
+   const title=notice.confirmed?'本週期最後一趟照護':'本次將達預計總趟次，請確認是否為最後一趟';
+   alert(title+'\n本次完成後 '+notice.completed+' / '+notice.expected+' 趟'+(notice.confirmed?'':'；週期最後服務日期 '+notice.lastDate)+'\n\n若本次為最後一趟，離開前記得依約定確認鑰匙歸還、門窗與門鎖，以及需交接給家長的事項。');
+  }
+ }
  // Completed visits with changed content become pending-render, not falsely current.
  if(complete)reports=await E.renderAll();
  if(completedReady(existing)&&!reportReady(reports))throw Error('更正後的三頁尚未完整生成，原已歸檔成品保留');
@@ -857,7 +873,7 @@ async function init(){
    if(!acquired){E.freeze(true);throw Error('另一個日誌視窗正在使用工作區，請關閉另一個視窗後重新開啟');}
  }
  store=await openArchive();vault=new DriveVault(store,{mode:VAULT_MODE});engine=new SyncEngine(store,vault);panel.replaceChildren(el('div','基本資料與照護管理','editor-title'),status,cloudDetails,content);if(!CLIENT_ID)cloudLabel('雲端備份尚未啟用');else cloudLabel('尚未連接 Google Drive・本機紀錄保留');updateCloudButtons();
- const ctx=E.context();if(ctx){working=await store.get('visits',ctx.id);if(!working||!sameVisitIdentity(working,ctx))throw Error('目前暫存的歸檔識別碼無法確認，請保留畫面');selectedFamily=ctx.familyId;selectedPeriod=ctx.periodId;E.resolveArchivedNamePolicy(working.reports);dirty=!sameSnapshot(E.capture(),await E.photos(),working);if(!dirty)E.restoreReports(working.reports);}
+ const ctx=E.context();if(ctx){working=await store.get('visits',ctx.id);if(!working||!sameVisitIdentity(working,ctx))throw Error('目前暫存的歸檔識別碼無法確認，請保留畫面');selectedFamily=ctx.familyId;selectedPeriod=ctx.periodId;protectVisitIdentity(working);E.resolveArchivedNamePolicy(working.reports);dirty=!sameSnapshot(E.capture(),await E.photos(),working);if(!dirty)E.restoreReports(working.reports);}
  E.onEdit(schedule);window.liliArchive={next:()=>run(next),store,
   async prepareUpdate(){
    if(busy||E.busy()||cloudActive||authActive||document.hidden)throw Error('照護操作尚未結束，請稍後再更新');
