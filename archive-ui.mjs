@@ -184,7 +184,7 @@ function removalButton(g){
 function recordState(v){
  const done=careComplete(v),ready=v.renderState==='ready';
  const row=el('div','','archive-state-row');
- const care=el('span',done?'照護已完成':'尚未完成','archive-state-chip');care.dataset.state=done?'complete':'draft';
+ const care=el('span',done?'照護已完成':v.finalChecklistPending?'離場檢點待確認':'尚未完成','archive-state-chip');care.dataset.state=done?'complete':'draft';
  const output=el('span',ready?'三頁已輸出':'高清圖未齊','archive-state-chip');output.dataset.state=ready?'output':'pending';
  row.append(care,output);return row;
 }
@@ -249,7 +249,28 @@ function comparableDraft(draft){
  return cleanComparable(d);
 }
 function sameSnapshot(draft,photos,existing){return !!existing&&JSON.stringify(comparableDraft(draft))===JSON.stringify(comparableDraft(existing.draft))&&JSON.stringify(cleanComparable(photos))===JSON.stringify(cleanComparable(existing.photos));}
-// This dialog is outside the frozen editor; acknowledging it does not mark keys as returned.
+// Internal departure checklist, never added to guardian-facing rendered reports.
+const finalChecklistItems=[
+ ['keys','鑰匙已依約定歸還（或無需歸還）'],
+ ['handover','交接／留言事項已確認（含無待交接事項）'],
+ ['belongings','隨身物品與應帶走的物品已確認'],
+ ['security','門窗、門鎖及隔離門已確認安全']
+];
+function checklistEvidence(){return {checkedAt:new Date().toISOString(),items:finalChecklistItems.map(([key])=>key)};}
+function checkboxRow(text,klass='departure-check'){
+ const row=el('label','',klass),check=el('input');check.type='checkbox';row.append(check,el('span',text));return {row,check};
+}
+function openChoiceDialog(dialog,fallback,configure){
+ if(typeof dialog.showModal!=='function')return Promise.resolve(fallback());
+ return new Promise(resolve=>{
+  let result={kind:'cancel'};
+  const finish=value=>{result=value;dialog.close();};
+  dialog.addEventListener('cancel',event=>{event.preventDefault();finish({kind:'cancel'});});
+  dialog.addEventListener('close',()=>{dialog.remove();resolve(result);},{once:true});
+  configure(finish);document.body.append(dialog);
+  try{dialog.showModal();}catch(error){dialog.remove();resolve(fallback());}
+ });
+}
 async function showFinalVisitReminder(notice){
  const title=notice.confirmed?'本週期最後一趟照護':'請確認是否為本週期最後一趟';
  const progress=notice.expected===null?'本次完成後共 '+notice.completed+' 趟・未設定預計總趟次':'本次完成後 '+notice.completed+' / '+notice.expected+' 趟';
@@ -259,26 +280,47 @@ async function showFinalVisitReminder(notice){
   if(notice.expected!==null&&notice.completed!==notice.expected)reasons.push('完成趟數與預計不同');
   if(notice.otherUnfinished)reasons.push('另有 '+notice.otherUnfinished+' 趟尚未完成');
  }
- const keyText=notice.confirmed?'離開前，記得確認\n鑰匙歸還！':'若本次為最後一趟，\n記得確認鑰匙歸還！';
- const otherText='依約定確認門窗、門鎖及需交接給家長的事項。';
- const fallback=()=>alert([title,progress,...reasons,keyText,otherText].join('\n'));
+ const fallback=()=>{
+  if(!notice.confirmed&&!confirm(title+'\n'+progress+'\n本次確實是最後一趟嗎？')){
+   return confirm('確定尚有後續照護，本次只完成一般照護？')?{kind:'not-final'}:{kind:'cancel'};
+  }
+  for(const [,text] of finalChecklistItems)if(!confirm(text+'？\n未確認可返回照護，暫存未完成。'))return {kind:'cancel'};
+  return {kind:'checked',checklist:checklistEvidence()};
+ };
  const dialog=el('dialog');dialog.id='final-visit-reminder';dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-labelledby','final-visit-title');dialog.setAttribute('aria-describedby','final-visit-description');
- if(typeof dialog.showModal!=='function'){fallback();return;}
  const heading=el('h2',title);heading.id='final-visit-title';
  const detail=el('div');detail.id='final-visit-description';
  const reason=el('p',reasons.join('・'),'final-visit-reason');reason.hidden=!reasons.length;
- detail.append(el('p',progress,'final-visit-progress'),reason,el('p',keyText,'final-visit-key'),el('p',otherText,'final-visit-other'));
- const ack=el('button','知道了，繼續保存','final-visit-ack');ack.type='button';ack.autofocus=true;
- dialog.append(heading,detail,ack);
- await new Promise(resolve=>{
-  dialog.addEventListener('cancel',event=>event.preventDefault());
-  dialog.addEventListener('close',()=>{dialog.remove();resolve();},{once:true});
-  ack.onclick=()=>dialog.close();
-  document.body.append(dialog);
-  try{dialog.showModal();}catch(error){dialog.remove();fallback();resolve();}
+ detail.append(el('p',progress,'final-visit-progress'),reason,el('p','最後離場檢點','final-visit-key'),el('p','確認每一項後，才可完成最後一趟歸檔。','final-visit-other'));
+ const checks=finalChecklistItems.map(([key,text])=>checkboxRow(text));checks[0].row.classList.add('departure-key-check');
+ const ack=el('button','全部確認・完成歸檔','final-visit-ack');ack.type='button';ack.disabled=true;
+ const notFinal=el('button','本次尚非最後一趟・保存本次','departure-secondary');notFinal.type='button';
+ const cancel=el('button','返回照護・先暫存','departure-secondary');cancel.type='button';
+ const counter=el('p','已確認 0 / '+checks.length+' 項','departure-count');counter.setAttribute('aria-live','polite');
+ for(const {check} of checks)check.addEventListener('change',()=>{const n=checks.filter(c=>c.check.checked).length;counter.textContent='已確認 '+n+' / '+checks.length+' 項';ack.disabled=n!==checks.length;});
+ dialog.append(heading,detail,...checks.map(c=>c.row),counter,ack,notFinal,cancel);
+ return openChoiceDialog(dialog,fallback,finish=>{
+  ack.onclick=()=>{if(checks.every(c=>c.check.checked))finish({kind:'checked',checklist:checklistEvidence()});};
+  notFinal.onclick=()=>{if(!notice.confirmed||confirm('系統判斷已達最後一趟，確定仍有後續照護？'))finish({kind:'not-final'});};
+  cancel.onclick=()=>finish({kind:'cancel'});
  });
 }
-async function saveCurrent(complete=false,force=false,manual=false){
+async function showAreaDeparture(pending,missing,nextText){
+ const dialog=el('dialog');dialog.id='area-departure';dialog.setAttribute('aria-labelledby','area-departure-title');dialog.setAttribute('role','dialog');
+ const heading=el('h2','離開前確認未完成區域');heading.id='area-departure-title';
+ const checks=pending.map(v=>({v,...checkboxRow(v.areaName+' 已完成／本次無需照護')}));const confirmBtn=el('button','確認勾選區域並繼續','departure-primary');confirmBtn.type='button';confirmBtn.disabled=true;
+ const draft=el('button','只暫存離開','departure-secondary');draft.type='button';const cancel=el('button','返回照護','departure-secondary');cancel.type='button';
+ for(const {check} of checks)check.addEventListener('change',()=>{confirmBtn.disabled=!checks.some(c=>c.check.checked);});
+ dialog.append(heading,el('p','已完成或本次無需照護的區域，可在此確認，不必切回填寫或產圖。未勾選的區域仍保留未完成。'),...checks.map(c=>c.row));
+ if(missing.length)dialog.append(el('p','尚未還原：'+missing.join('、')+'，不會代為確認。'));
+ dialog.append(confirmBtn,draft,cancel);
+ return openChoiceDialog(dialog,()=>{
+  if(!confirm('保存目前紀錄並'+nextText+'？'))return {kind:'cancel'};
+  const selected=pending.filter(v=>confirm('「'+v.areaName+'」已完成或本次無需照護？')).map(v=>v.id);
+  return selected.length?{kind:'confirm',ids:selected}:{kind:'draft'};
+ },finish=>{confirmBtn.onclick=()=>{const ids=checks.filter(c=>c.check.checked).map(c=>c.v.id);if(ids.length)finish({kind:'confirm',ids});};draft.onclick=()=>finish({kind:'draft'});cancel.onclick=()=>finish({kind:'cancel'});});
+}
+async function saveCurrent(complete=false,force=false,manual=false,{deferFinalPrompt=false}={}){
  const ctx=E.context();if(!ctx)return null;
  if(!dirty&&!force&&!complete&&!manual&&working)return working;
  await E.settle();
@@ -295,16 +337,25 @@ async function saveCurrent(complete=false,force=false,manual=false){
  const newlyRendered=Object.keys(E.reports()).some(n=>!(existing?.reports?.[n] instanceof Blob));
  if(unchanged&&(completedReady(existing)||(!complete&&!manual&&!newlyRendered))){working=existing;dirty=false;E.restoreReports(existing.reports);return existing;}
  if(completedReady(existing)&&!complete)throw Error('已完成日誌有未確認修改；請先確認更正或保留原成品');
- let reports=E.reports();
+ let reports=E.reports(),holdCompletion=!!visit.finalChecklistPending,finalChecklist;
  if(!careComplete(visit)&&(complete||manual||(visit.outingId&&reportReady(reports)))){
   const notice=finalVisitReminder(p,await store.visitsFor(ctx.familyId,ctx.periodId),visit);
-  if(notice)await showFinalVisitReminder(notice);
+  if(notice){
+   if(deferFinalPrompt||(holdCompletion&&!complete&&!manual))holdCompletion=true;
+   else{
+    const result=await showFinalVisitReminder(notice);
+    holdCompletion=result.kind==='cancel';
+    finalChecklist=result.checklist;
+   }
+  }else holdCompletion=false;
  }
+ // Deferred checks retain all current content and rendered JPEGs as a draft.
+ if(holdCompletion){complete=false;manual=false;}
  // Completed visits with changed content become pending-render, not falsely current.
  if(complete)reports=await E.renderAll();
  if(completedReady(existing)&&!reportReady(reports))throw Error('更正後的三頁尚未完整生成，原已歸檔成品保留');
  if(E.revision()!==startRev){if(complete)throw Error('生成期間內容已改變，請重試');schedule();return working;}
- const saved=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:snapshotDraft,photos,reports,complete:complete||manual,...(ctx.outingId?{blockProgress:E.progress()}: {})}));
+ const saved=await store.saveVisit(buildSnapshot({visit,family:f,period:p,draft:snapshotDraft,photos,reports,complete:complete||manual,holdCompletion,finalChecklist,...(ctx.outingId?{blockProgress:E.progress()}: {})}));
  working=saved;dirty=E.revision()!==startRev;
  if(dirty)schedule();else setStatus(saved.renderState==='pending-render'?'已本機歸檔・高清圖待補產生':saved.status==='completed'?'本機已歸檔':'本機草稿已保存');
  if(saved.outingId){areaRows=areaRows.map(v=>v.id===saved.id?{...saved,photos:undefined,reports:undefined}:v);refreshAreaBar();}
@@ -321,12 +372,49 @@ async function preserveBeforeSwitch(){
  if(E.context()){const saved=await saveCurrent(false,true);if(!saved||saved.id!==E.context().id)throw Error('尚未確認本次照護已保存');return saved;}
  if(await legacyUnassignedHasData())throw Error('舊版未歸戶暫存仍在，請先確認歸入正確的新單區趟次');
 }
+async function confirmOutstandingAreas(ctx,nextText){
+ const saved=await saveCurrent(false,true,false,{deferFinalPrompt:true});if(!saved||saved.id!==ctx.id)throw Error('尚未安全暫存目前區域');
+ const scope=await store.visitsFor(ctx.familyId,ctx.periodId),peers=scope.filter(v=>sameOuting(v,ctx));
+ const pending=peers.filter(v=>!careComplete(v)),missing=ctx.outingAreas.filter(a=>!peers.some(v=>v.areaId===a.id)).map(a=>a.name);
+ if(!pending.length&&!missing.length)return null;
+ const choice=await showAreaDeparture(pending,missing,nextText);
+ if(choice.kind==='cancel')return false;
+ if(choice.kind==='draft')return true;
+ const selected=pending.filter(v=>choice.ids.includes(v.id));
+ if(selected.length!==choice.ids.length||!selected.length)throw Error('區域選擇已變更');
+ const f=await store.get('families',ctx.familyId),p=await store.get('periods',ctx.periodId);
+ if(!f||!p)throw Error('找不到對應家庭或週期');
+ let checklist;
+ const last=selected.at(-1);
+ if(!missing.length&&selected.length===pending.length){
+  const projected=scope.map(v=>selected.some(a=>a.id===v.id)&&v.id!==last.id?{...v,status:'completed',finalChecklistPending:false}:v);
+  const notice=finalVisitReminder(p,projected,last);
+  if(notice){
+   const result=await showFinalVisitReminder(notice);
+   if(result.kind==='cancel')return false;
+   checklist=result.checklist;
+  }
+ }
+ const snapshots=[];
+ for(const index of selected){
+  const v=await store.get('visits',index.id);
+  if(!v||v.removedAt||v.revision!==index.revision||!sameVisitIdentity(v,index)||!sameOuting(v,ctx)||careComplete(v))throw Error('待確認區域已變更，原紀錄保留');
+  snapshots.push(buildSnapshot({visit:v,family:f,period:p,draft:v.draft,photos:v.photos||{},reports:v.reports||{},complete:true,blockProgress:v.blockProgress,...(v.id===last.id&&checklist?{finalChecklist:checklist}:{})}));
+ }
+ const committed=await store.saveOutingConfirmations(snapshots,peers);
+ const current=committed.find(v=>v.id===ctx.id);
+ if(current){working=current;dirty=false;E.restoreReports(current.reports);}
+ const byId=new Map(committed.map(v=>[v.id,v]));
+ areaRows=areaRows.map(v=>byId.has(v.id)?{...byId.get(v.id),photos:undefined,reports:undefined}:v);
+ await refreshPending();refreshAreaBar();scheduleCloud();return true;
+}
 async function confirmLeave(nextText){
  const ctx=E.context();if(!ctx)return true;
- const v=await store.get('visits',ctx.id);
+ let v=await store.get('visits',ctx.id);
  if(!v)throw Error('找不到目前照護紀錄');
  const identity=v.draft?.fields?.['i-h']||'目前家庭';
  if(completedReady(v)&&dirty)throw Error('已完成日誌有未確認的更動，請先確認更正或保留原成品');
+ if(ctx.outingId){const result=await confirmOutstandingAreas(ctx,nextText);if(result!==null)return result;v=await store.get('visits',ctx.id);}
  const state=completedReady(v)?'已完成並歸檔':v.outingId&&careComplete(v)?'此區照護已完成，成品待補，本機資料保留':'尚未完成，將保存為本機暫存';
  const backup=v.syncState==='synced'&&!dirty?'已同步雲端':'本機保存後仍可繼續備份，不必等待同步';
  return confirm(identity+'｜'+v.date+' '+v.visitLabel+(v.areaName?'・'+v.areaName:'')+'\n'+state+'；'+backup+'。\n確定保存這一趟、清空工作區並'+nextText+'？');
@@ -342,7 +430,7 @@ function refreshAreaBar(){
  const previousScroll=areaBar.querySelector('.area-tabs')?.scrollLeft||0;
  const rows=areaRows.filter(v=>sameOuting(v,ctx)),byArea=new Map(rows.map(v=>[v.areaId,v]));
  const current=working?.id===ctx.id?working:null;
- const states=E.progress(),activeDone=!!current&&(current.status==='completed'||reportReady(E.reports()));
+ const states=E.progress(),activeDone=!!current&&!current.finalChecklistPending&&(current.status==='completed'||reportReady(E.reports()));
  const finished=ctx.outingAreas.filter(a=>a.id===ctx.areaId?activeDone:careComplete(byArea.get(a.id)||{})).length;
  const heading=el('div','','area-header');heading.append(el('strong','本次區域照護'),el('span','已完成 '+finished+' / '+ctx.outingAreas.length+' 區'));
  const tabs=el('div','','area-tabs');
@@ -370,8 +458,8 @@ async function switchArea(target){
 async function confirmArea(){
  const ctx=E.context();if(!ctx?.outingId||sealed())return;
  if(!confirm('確認「'+ctx.areaName+'」已完成本次照護？不必填滿所有區塊，成品可稍後補輸出。'))return;
- const saved=await saveCurrent(false,true,true);if(!saved||saved.id!==ctx.id||!careComplete(saved))throw Error('區域尚未安全保存');
- await render();notify('✓ '+ctx.areaName+' 照護已確認完成');
+ const saved=await saveCurrent(false,true,true);if(!saved||saved.id!==ctx.id)throw Error('區域尚未安全保存');
+ await render();if(!careComplete(saved)){notify('離場檢點尚未完成・已暫存');return;}notify('✓ '+ctx.areaName+' 照護已確認完成');
 }
 async function startOuting(f,p,date,label){
  if(E.context()){
@@ -445,9 +533,9 @@ async function finish(){
  // Already finished journals are not silently regenerated or overwritten.
  if(sealed())return;
  if(completedReady()){if(!confirm('本次已完成歸檔。確定使用目前更動重新產生三頁成品？原成品會保留至新三頁全部成功。'))return;await E.flushWorkingDraft();}
- else{const first=await saveCurrent(false,true);if(!first)throw Error('未能保存照護草稿');}
+ else{const first=await saveCurrent(false,true,false,{deferFinalPrompt:true});if(!first)throw Error('未能保存照護草稿');}
  const saved=await saveCurrent(true,true);
- await render();setStatus(reportReady(saved.reports)?'本次照護已完成・三頁高清圖已本機歸檔':'照護資料已歸檔・高清圖待補產生','🟠');notify(reportReady(saved.reports)?'✓ 本次照護已保存，三張高清圖已歸檔':'照護已保存，高清圖待補產生',!reportReady(saved.reports));
+ await render();if(!saved||!careComplete(saved)){notify('離場檢點尚未完成・已暫存');return;}setStatus(reportReady(saved.reports)?'本次照護已完成・三頁高清圖已本機歸檔':'照護資料已歸檔・高清圖待補產生','🟠');notify(reportReady(saved.reports)?'✓ 本次照護已保存，三張高清圖已歸檔':'照護已保存，高清圖待補產生',!reportReady(saved.reports));
 }
 function renderReports(v,container){
  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
@@ -696,7 +784,7 @@ function excretionHistoryPanel(f,visits,periods){
 }
 function historyRecord(v,ctx,{readOnly=false}={}){
  const d=card(el('strong',v.areaName||'本趟日誌'),recordState(v));d.classList.add('archive-history-record');
- d.dataset.historyVisit=v.id;const name=reportNameCaption(v);if(name)d.append(name);
+ d.dataset.historyVisit=v.id;const name=reportNameCaption(v);if(name)d.append(name);if(v.finalChecklist?.checkedAt)d.append(cap('末趟離場檢點已確認・'+localTime(v.finalChecklist.checkedAt)));
  if(!readOnly){const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);}
  const viewer=el('div');viewer.dataset.historyViewer='true';const actions=line();
  if(!readOnly&&!ctx&&careComplete(v)&&(v.outingId||v.renderState!=='ready'))actions.append(button(v.renderState==='ready'?'開啟原區域（非預覽）':'開啟原趟次補輸出',()=>openVisit(v)));
