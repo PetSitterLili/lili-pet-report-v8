@@ -249,6 +249,35 @@ function comparableDraft(draft){
  return cleanComparable(d);
 }
 function sameSnapshot(draft,photos,existing){return !!existing&&JSON.stringify(comparableDraft(draft))===JSON.stringify(comparableDraft(existing.draft))&&JSON.stringify(cleanComparable(photos))===JSON.stringify(cleanComparable(existing.photos));}
+// This dialog is outside the frozen editor; acknowledging it does not mark keys as returned.
+async function showFinalVisitReminder(notice){
+ const title=notice.confirmed?'本週期最後一趟照護':'請確認是否為本週期最後一趟';
+ const progress=notice.expected===null?'本次完成後共 '+notice.completed+' 趟・未設定預計總趟次':'本次完成後 '+notice.completed+' / '+notice.expected+' 趟';
+ const reasons=[];
+ if(!notice.confirmed){
+  reasons.push(notice.onLastDate?'本次為週期最後服務日':'週期最後服務日：'+notice.lastDate);
+  if(notice.expected!==null&&notice.completed!==notice.expected)reasons.push('完成趟數與預計不同');
+  if(notice.otherUnfinished)reasons.push('另有 '+notice.otherUnfinished+' 趟尚未完成');
+ }
+ const keyText=notice.confirmed?'離開前，記得確認\n鑰匙歸還！':'若本次為最後一趟，\n記得確認鑰匙歸還！';
+ const otherText='依約定確認門窗、門鎖及需交接給家長的事項。';
+ const fallback=()=>alert([title,progress,...reasons,keyText,otherText].join('\n'));
+ const dialog=el('dialog');dialog.id='final-visit-reminder';dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-labelledby','final-visit-title');dialog.setAttribute('aria-describedby','final-visit-description');
+ if(typeof dialog.showModal!=='function'){fallback();return;}
+ const heading=el('h2',title);heading.id='final-visit-title';
+ const detail=el('div');detail.id='final-visit-description';
+ const reason=el('p',reasons.join('・'),'final-visit-reason');reason.hidden=!reasons.length;
+ detail.append(el('p',progress,'final-visit-progress'),reason,el('p',keyText,'final-visit-key'),el('p',otherText,'final-visit-other'));
+ const ack=el('button','知道了，繼續保存','final-visit-ack');ack.type='button';ack.autofocus=true;
+ dialog.append(heading,detail,ack);
+ await new Promise(resolve=>{
+  dialog.addEventListener('cancel',event=>event.preventDefault());
+  dialog.addEventListener('close',()=>{dialog.remove();resolve();},{once:true});
+  ack.onclick=()=>dialog.close();
+  document.body.append(dialog);
+  try{dialog.showModal();}catch(error){dialog.remove();fallback();resolve();}
+ });
+}
 async function saveCurrent(complete=false,force=false,manual=false){
  const ctx=E.context();if(!ctx)return null;
  if(!dirty&&!force&&!complete&&!manual&&working)return working;
@@ -269,10 +298,7 @@ async function saveCurrent(complete=false,force=false,manual=false){
  let reports=E.reports();
  if(!careComplete(visit)&&(complete||manual||(visit.outingId&&reportReady(reports)))){
   const notice=finalVisitReminder(p,await store.visitsFor(ctx.familyId,ctx.periodId),visit);
-  if(notice){
-   const title=notice.confirmed?'本週期最後一趟照護':'本次將達預計總趟次，請確認是否為最後一趟';
-   alert(title+'\n本次完成後 '+notice.completed+' / '+notice.expected+' 趟'+(notice.confirmed?'':'；週期最後服務日期 '+notice.lastDate)+'\n\n若本次為最後一趟，離開前記得依約定確認鑰匙歸還、門窗與門鎖，以及需交接給家長的事項。');
-  }
+  if(notice)await showFinalVisitReminder(notice);
  }
  // Completed visits with changed content become pending-render, not falsely current.
  if(complete)reports=await E.renderAll();
