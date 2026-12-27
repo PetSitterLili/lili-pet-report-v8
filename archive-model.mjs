@@ -91,14 +91,18 @@ export function outingProgress(visits){
 }
 // A whole outing is one visit, even if it has several independently completed areas.
 export function finalVisitReminder(period,visits,current){
- if(!current||current.periodId!==period.id||current.familyId!==period.familyId||careComplete(current)||!Number.isSafeInteger(period.expectedVisits)||period.expectedVisits<1)return null;
+ if(!current||current.removedAt||current.periodId!==period.id||current.familyId!==period.familyId||careComplete(current))return null;
  const scope=visits.filter(v=>!v.removedAt&&v.familyId===period.familyId&&v.periodId===period.id);
  const before=outingProgress(scope),key=current.outingId||current.id,group=before.groups.find(g=>g.key===key);
- if(!group||group.completed!==group.expected-1||group.records.length!==group.expected||!group.records.some(v=>v.id===current.id))return null;
- if(before.groups.some(g=>g.key!==key&&g.completed!==g.expected))return null;
- if(before.completed+1!==period.expectedVisits)return null;
- const lastDate=period.serviceDates?.at(-1)||period.end;
- return {completed:before.completed+1,expected:period.expectedVisits,confirmed:current.date===lastDate,lastDate};
+ // Only the completion of the whole outing can trigger a key-return reminder.
+ if(!group||group.completed!==group.expected-1||group.records.length!==group.expected||!group.records.some(v=>v.id===current.id&&!careComplete(v)))return null;
+ const completed=before.completed+1,expected=Number.isSafeInteger(period.expectedVisits)&&period.expectedVisits>0?period.expectedVisits:null;
+ const lastDate=period.serviceDates?.at(-1)||period.end,onLastDate=current.date===lastDate;
+ const otherUnfinished=before.groups.filter(g=>g.key!==key&&g.completed!==g.expected).length;
+ // Either the scheduled final service date or reaching the planned count is sufficient
+ // for a reminder. A mismatch warrants verification, not silence or a false confirmation.
+ if(!onLastDate&&(expected===null||completed<expected))return null;
+ return {completed,expected,confirmed:onLastDate&&completed===expected&&!otherUnfinished,lastDate,onLastDate,otherUnfinished};
 }
 // Read-only history presentation; IDs, not dates or labels, determine outing identity.
 export function historyByDate(visits,{familyId,periodId,today=localDate()}={}){
