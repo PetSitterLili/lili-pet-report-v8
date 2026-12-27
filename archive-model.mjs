@@ -76,7 +76,7 @@ export function verifyOutingPeers(record,records){
 }
 // Explicit confirmation is an alternative to complete, current three-page output.
 // Preserve the original single-area completion rule.
-export function careComplete(v){return v.status==='completed'||(!!v.outingId&&v.renderState==='ready');}
+export function careComplete(v){return !v.finalChecklistPending&&(v.status==='completed'||(!!v.outingId&&v.renderState==='ready'));}
 export function outingProgress(visits){
  const groups=new Map();
  for(const v of visits){validateVisitArea(v);const key=v.outingId||v.id;let group=groups.get(key);
@@ -257,12 +257,14 @@ export function excretionHistory(family,visits,{periodId=null}={}){
  return {areas:[...areas.values()].sort((a,b)=>(rank.get(a.key)??Number.MAX_SAFE_INTEGER)-(rank.get(b.key)??Number.MAX_SAFE_INTEGER)||a.name.localeCompare(b.name,'zh-Hant')||a.key.localeCompare(b.key)),completedJournals:scope.length,recordedJournals,unrecordedJournals:scope.length-recordedJournals};
 }
 export function reportReady(reports){return [1,2,3].every(n=>reports?.[n] instanceof Blob&&reports[n].size>0&&reports[n].type==='image/jpeg');}
-export function buildSnapshot({visit,family,period,draft,photos={},reports={},complete=false,blockProgress,now=new Date()}){
+export function buildSnapshot({visit,family,period,draft,photos={},reports={},complete=false,blockProgress,holdCompletion=false,finalChecklist,now=new Date()}){
  verifyParents(visit,family,period);if(!draft||typeof draft!=='object')throw Error('沒有可保存的照護資料');
  if(visit.outingId&&(!draft.archiveContext||!sameVisitIdentity(visit,draft.archiveContext)))throw Error('區域草稿與歸檔識別不一致');
  if(complete&&Object.keys(draft.legacyHealth||{}).some(k=>['energy','appetite','mood'].includes(k)))throw Error('請先確認舊版星等觀察');
- const status=complete||visit.status==='completed'||(visit.outingId&&reportReady(reports))?'completed':'draft';
+ const held=!!holdCompletion&&visit.status!=='completed';
+ const status=held?'draft':complete||visit.status==='completed'||(visit.outingId&&reportReady(reports))?'completed':'draft';
+ const base={...visit};delete base.finalChecklistPending;
  if(blockProgress!==undefined&&(!Array.isArray(blockProgress)||blockProgress.length!==6||blockProgress.some(v=>!['pending','editing','rendered'].includes(v))))throw Error('區塊進度格式錯誤');
- return {...visit,...(blockProgress!==undefined?{blockProgress}:{}),schema:SCHEMA,revision:visit.revision+1,status,updatedAt:now.toISOString(),draft:attachPetIds(draft,family,visit.draft),photos:structuredClone(photos),reports:structuredClone(reports),renderState:status==='completed'&&!reportReady(reports)?'pending-render':reportReady(reports)?'ready':'not-requested',syncState:'waiting'};
+ return {...base,...(held?{finalChecklistPending:true}:{}),...(finalChecklist?{finalChecklist:structuredClone(finalChecklist)}:{}),...(blockProgress!==undefined?{blockProgress}:{}),schema:SCHEMA,revision:visit.revision+1,status,updatedAt:now.toISOString(),draft:attachPetIds(draft,family,visit.draft),photos:structuredClone(photos),reports:structuredClone(reports),renderState:status==='completed'&&!reportReady(reports)?'pending-render':reportReady(reports)?'ready':'not-requested',syncState:'waiting'};
 }
 export function assertRevision(existing,next){if(!existing){if(next.revision!==1)throw Error('找不到前一版資料，拒絕寫入');return;}if(!sameVisitIdentity(existing,next)||next.revision!==existing.revision+1)throw Error('資料版本或歸檔位置衝突，本機原紀錄保留');}
