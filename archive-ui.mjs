@@ -694,16 +694,16 @@ function excretionHistoryPanel(f,visits,periods){
  });
  return panel;
 }
-function historyRecord(v,ctx){
+function historyRecord(v,ctx,{readOnly=false}={}){
  const d=card(el('strong',v.areaName||'本趟日誌'),recordState(v));d.classList.add('archive-history-record');
  d.dataset.historyVisit=v.id;const name=reportNameCaption(v);if(name)d.append(name);
- const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);
+ if(!readOnly){const syncLabel=cap(visitSyncLabel(v));syncLabel.dataset.syncVisit=v.id;d.append(syncLabel);}
  const viewer=el('div');viewer.dataset.historyViewer='true';const actions=line();
- if(!ctx&&careComplete(v)&&(v.outingId||v.renderState!=='ready'))actions.append(button(v.renderState==='ready'?'開啟原區域（非預覽）':'開啟原趟次補輸出',()=>openVisit(v)));
+ if(!readOnly&&!ctx&&careComplete(v)&&(v.outingId||v.renderState!=='ready'))actions.append(button(v.renderState==='ready'?'開啟原區域（非預覽）':'開啟原趟次補輸出',()=>openVisit(v)));
  actions.append(button('查閱高清圖',async()=>{
   const latest=await store.get('visits',v.id);if(!latest||latest.removedAt||!sameVisitIdentity(latest,v))throw Error('找不到正確趟次');
   content.querySelectorAll('[data-history-viewer],[data-current-report]').forEach(n=>n.replaceChildren());
-  const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));renderReports(latest,viewer);
+  if(!readOnly){const size=visitBytes(latest);viewer.append(cap('結構化 '+formatMB(size.text)+'・照護照片 '+formatMB(size.photos)+'・高清圖 '+formatMB(size.reports)+'・合計 '+formatMB(size.text+size.photos+size.reports)));}renderReports(latest,viewer);
  }));
  d.append(actions,viewer);return d;
 }
@@ -727,6 +727,49 @@ function historyList(f,p,visits,ctx,totals,familyVisits){
   list.append(date);
  }
  return list;
+}
+// An independent read-only entrance to the same archived records and original images.
+function familyJournalPanel(f,periods,visits){
+ if(!periods.length)return null;
+ const panel=el('details','','archive-scope archive-family-journals');panel.id='archive-family-journals';panel.dataset.scope='period-history';
+ panel.append(el('summary','歷史照護日誌（'+periods.length+' 個週期）'),cap('依週期及服務順序查閱原圖，不會開啟照護工作區。'));
+ const ordered=[...periods].sort((a,b)=>b.start.localeCompare(a.start)||b.end.localeCompare(a.end)||a.id.localeCompare(b.id));
+ const byTitle=new Map(),ordinals=historyOrdinals(visits);
+ for(const p of ordered){const key=periodTitle(p);if(!byTitle.has(key))byTitle.set(key,[]);byTitle.get(key).push(p.id);}
+ const byPeriod=new Map();
+ for(const v of visits){if(v.familyId!==f.id||v.removedAt)continue;if(!byPeriod.has(v.periodId))byPeriod.set(v.periodId,[]);byPeriod.get(v.periodId).push(v);}
+ const slotRank=label=>label==='早'?0:label==='中'?1:label==='晚'?2:3;
+ for(const p of ordered){
+  const rows=byPeriod.get(p.id)||[],totals=outingProgress(rows),title=periodTitle(p),same=byTitle.get(title);
+  const period=el('details','','archive-card archive-journal-period');period.dataset.journalPeriod=p.id;
+  period.append(el('summary',title+(same.length>1?'・同日期週期 '+(same.indexOf(p.id)+1):'')+'｜'+totals.started+' 趟'));
+  let built=false;
+  period.addEventListener('toggle',()=>{
+   if(!period.open||built)return;
+   try{
+    const {dates}=historyByDate(rows,{familyId:f.id,periodId:p.id});
+    const body=el('div');
+    if(!totals.started)body.append(cap('這個週期尚無日誌。'));
+    else{
+     body.append(cap('已完成 '+totals.completed+' / '+totals.started+' 趟'+(rows.some(v=>v.outingId)?'・共 '+rows.length+' 份區域日誌':'')));
+     for(const day of [...dates].reverse()){
+      const outings=[...day.outings].sort((a,b)=>slotRank(a.visitLabel)-slotRank(b.visitLabel)||a.createdAt.localeCompare(b.createdAt)||a.key.localeCompare(b.key));
+      for(const g of outings){
+       const outing=el('details','','archive-card archive-history-outing');outing.dataset.journalOuting=g.key;
+       const slot=g.visitLabel||'不指定時段',ordinal=ordinals.has(g.key)?'・第 '+ordinals.get(g.key)+' 趟':'';
+       outing.append(el('summary',g.date+'・'+slot+ordinal+'｜'+historyProgress(g)));
+       if(g.records.length<g.expected)outing.append(cap('部分區域尚未還原。'));
+       for(const v of g.records)outing.append(historyRecord(v,null,{readOnly:true}));
+       body.append(outing);
+      }
+     }
+    }
+    period.append(body);built=true;
+   }catch(error){displayError(error);}
+  });
+  panel.append(period);
+ }
+ return panel;
 }
 async function render(){
  const token=++selectionToken;const families=(await store.list('families')).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
@@ -828,6 +871,7 @@ async function render(){
    content.append(bin);
   }
   if(!ctx){if(todayPanel)content.append(sectionGroup('今日照護捷徑','可進入原趟次，或前往原週期管理。','work',todayPanel));
+   const journals=familyJournalPanel(f,periods,familyVisits);if(journals)content.append(journals);
    content.append(sectionGroup('家庭觀察歷程','跨週期・唯讀查閱，不會開啟趟次。','family-history',healthHistoryPanel(f,familyVisits,periods),excretionHistoryPanel(f,familyVisits,periods)));
   }
   await refreshPending();return;
