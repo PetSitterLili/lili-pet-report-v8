@@ -582,9 +582,23 @@ function openReportZoom(blob,title,opener){
  };
  const viewportCenter=()=>({x:viewW/2,y:viewH/2});
  const toggleAt=p=>{if(scale>1){scale=1;x=0;y=0;setPosition();}else zoomAt(2.5,p);};
- minus.onclick=()=>zoomAt(scale/1.5,viewportCenter());plus.onclick=()=>zoomAt(scale*1.5,viewportCenter());
- reset.onclick=()=>{scale=1;x=0;y=0;setPosition();};
- close.onclick=()=>dialog.close();
+ // Android may suppress a compatibility click immediately after a touch drag.
+ // Handle a real short touch on controls directly and ignore its duplicate click.
+ const control=(button,action)=>{
+  let start=null,lastTouch=-Infinity;
+  button.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!button.disabled)start={id:e.pointerId,x:e.clientX,y:e.clientY};});
+  button.addEventListener('pointercancel',()=>start=null);
+  button.addEventListener('pointerup',e=>{
+   if(e.pointerType!=='touch'||!start||start.id!==e.pointerId)return;
+   const p=start;start=null;const r=button.getBoundingClientRect();
+   if(button.disabled||Math.hypot(e.clientX-p.x,e.clientY-p.y)>14||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+   lastTouch=performance.now();e.preventDefault();action();
+  });
+  button.addEventListener('click',e=>{if(performance.now()-lastTouch<800&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||e.detail!==0))return;if(!button.disabled)action();});
+ };
+ control(minus,()=>zoomAt(scale/1.5,viewportCenter()));control(plus,()=>zoomAt(scale*1.5,viewportCenter()));
+ control(reset,()=>{scale=1;x=0;y=0;setPosition();});
+ control(close,()=>dialog.close());
  stage.addEventListener('pointerdown',e=>{
   if(!ready||(e.pointerType==='mouse'&&e.button!==0)||pointers.size>=2)return;
   e.preventDefault();const p=point(e);
