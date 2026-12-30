@@ -49,7 +49,7 @@ async function runCloud(){
  try{
    const result=await engine.sync({shouldContinue:continueCloud,onProgress:p=>{if(p.phase==='inventory')cloudLabel('正在檢查雲端紀錄');else if(p.phase==='prepare')cloudLabel('正在整理'+({family:'家庭',period:'週期',visit:'照護紀錄'}[p.kind]||'資料'));else if(p.phase==='asset')cloudLabel('備份檔案 '+p.index+'/'+p.total+'・已確認 '+formatMB(p.doneBytes)+' / '+formatMB(p.totalBytes));else if(p.phase==='commit')cloudLabel('檔案已確認，正在保存照護索引');},canImport:(kind,id)=>{const c=E.context();return !busy&&!E.busy()&&!idleTask&&(!c||id!==({family:c.familyId,period:c.periodId,visit:c.id}[kind]));}});
    conflictErrors=result.errors.filter(e=>e.conflict);await renderConflicts();
-   if(result.pulled){needsRefresh=true;if(!busy&&!dirty&&!panel.contains(document.activeElement)){await render();needsRefresh=false;}}
+   if(result.pulled){needsRefresh=true;if(!busy&&!dirty&&!panel.contains(document.activeElement)&&!document.querySelector('#archive-report-zoom[open]')){await render();needsRefresh=false;}}
    if(result.errors.length){const conflicts=result.errors.filter(e=>e.conflict).length;cloudRetry=Math.min(cloudRetry+1,5);cloudLabel((conflicts?conflicts+' 筆版本需確認；':'')+result.errors[0].message,'🔴');scheduleCloud(Math.min(120000,15000*2**cloudRetry));}
    else if(result.paused){cloudLabel('已完成的檔案已保留・等待續接');scheduleCloud(3000);}
    else{cloudRetry=0;const q=await store.queued(),rows=await store.visitIndex(),ready=new Set(rows.filter(v=>v.status==='completed'&&v.renderState==='ready').map(v=>v.id)),remaining=q.filter(v=>ready.has(v.id)).length;if(remaining){cloudLabel('仍有 '+remaining+' 份日誌已完成・待備份','🟠');}else{lastCloudSuccess=new Date().toISOString();cloudLabel('已完成日誌備份完成・'+localTime(lastCloudSuccess),'🟢');if(result.pushed||result.pulled)notify('✓ Google Drive 同步完成');}scheduleCloud(60000);}
@@ -537,6 +537,97 @@ async function finish(){
  const saved=await saveCurrent(true,true);
  await render();if(!saved||!careComplete(saved)){notify('離場檢點尚未完成・已暫存');return;}setStatus(reportReady(saved.reports)?'本次照護已完成・三頁高清圖已本機歸檔':'照護資料已歸檔・高清圖待補產生','🟠');notify(reportReady(saved.reports)?'✓ 本次照護已保存，三張高清圖已歸檔':'照護已保存，高清圖待補產生',!reportReady(saved.reports));
 }
+// Read-only viewer uses its own object URL. It never changes or regenerates saved JPEGs.
+function openReportZoom(blob,title,opener){
+ if(document.getElementById('archive-report-zoom'))return;
+ const dialog=el('dialog');dialog.id='archive-report-zoom';dialog.setAttribute('aria-label',title+'・高清原圖');
+ const head=el('header','','report-zoom-head'),heading=el('strong',title),close=el('button','關閉 ×','report-zoom-close');close.type='button';close.setAttribute('aria-label','關閉大圖');
+ head.append(heading,close);
+ const stage=el('div','','report-zoom-stage');stage.setAttribute('aria-label','雙指縮放、單指拖移原圖');
+ const img=el('img');img.alt=title;img.draggable=false;const imageUrl=URL.createObjectURL(blob);
+ const loading=el('p','原圖載入中…','report-zoom-loading');stage.append(img,loading);
+ const foot=el('footer','','report-zoom-foot'),hint=el('span','雙指縮放・單指拖移','report-zoom-hint');
+ const controls=el('div','','report-zoom-controls'),minus=el('button','−'),plus=el('button','＋'),reset=el('button','還原'),value=el('span','100%','report-zoom-percent');
+ for(const [b,label] of [[minus,'縮小'],[plus,'放大'],[reset,'還原大小與位置']]){b.type='button';b.setAttribute('aria-label',label);b.disabled=true;}
+ controls.append(minus,value,plus,reset);foot.append(hint,controls);dialog.append(head,stage,foot);
+ let ready=false,scale=1,x=0,y=0,w=0,h=0,viewW=0,viewH=0,closed=false,gestureMoved=false,down=null,lastTap=null,resize=null;
+ const pointers=new Map(),maxScale=8;
+ const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
+ const setPosition=()=>{
+  if(!ready)return;
+  const dw=w*scale,dh=h*scale;
+  x=dw<=viewW?(viewW-dw)/2:clamp(x,viewW-dw,0);
+  y=dh<=viewH?(viewH-dh)/2:clamp(y,viewH-dh,0);
+  img.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+  value.textContent=Math.round(scale*100)+'%';minus.disabled=scale<=1;plus.disabled=scale>=maxScale;reset.disabled=scale===1&&Math.abs(y-(h<=viewH?(viewH-h)/2:0))<.5;
+ };
+ const layout=(initial=false)=>{
+  if(!ready)return;
+  const oldW=w,oldH=h,oldX=x,oldY=y,oldVW=viewW,oldVH=viewH;
+  viewW=stage.clientWidth;viewH=stage.clientHeight;if(!viewW||!viewH)return;
+  // Start at screen width (or natural width). Long reports can be dragged immediately.
+  w=Math.min(viewW,img.naturalWidth);h=w*img.naturalHeight/img.naturalWidth;
+  img.style.width=w+'px';img.style.height=h+'px';
+  if(initial||!oldW){scale=1;x=(viewW-w)/2;y=0;}
+  else{x=viewW/2-(oldVW/2-oldX)*w/oldW;y=viewH/2-(oldVH/2-oldY)*h/oldH;}
+  setPosition();
+ };
+ const point=e=>{const r=stage.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
+ const center=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const zoomAt=(next,from,to=from)=>{
+  if(!ready)return;
+  const target=clamp(next,1,maxScale),ratio=target/scale;
+  x=to.x-(from.x-x)*ratio;y=to.y-(from.y-y)*ratio;scale=target;setPosition();
+ };
+ const viewportCenter=()=>({x:viewW/2,y:viewH/2});
+ const toggleAt=p=>{if(scale>1){scale=1;x=0;y=0;setPosition();}else zoomAt(2.5,p);};
+ minus.onclick=()=>zoomAt(scale/1.5,viewportCenter());plus.onclick=()=>zoomAt(scale*1.5,viewportCenter());
+ reset.onclick=()=>{scale=1;x=0;y=0;setPosition();};
+ close.onclick=()=>dialog.close();
+ stage.addEventListener('pointerdown',e=>{
+  if(!ready||(e.pointerType==='mouse'&&e.button!==0)||pointers.size>=2)return;
+  e.preventDefault();const p=point(e);
+  if(!pointers.size){down={p,time:performance.now(),id:e.pointerId};gestureMoved=false;}
+  else{gestureMoved=true;lastTap=null;}
+  pointers.set(e.pointerId,p);try{stage.setPointerCapture(e.pointerId);}catch{}
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  e.preventDefault();const before=[...pointers.values()],old=pointers.get(e.pointerId),p=point(e);
+  if(down&&distance(down.p,p)>7)gestureMoved=true;
+  pointers.set(e.pointerId,p);
+  if(pointers.size===2){const after=[...pointers.values()],d=distance(before[0],before[1]);if(d>1)zoomAt(scale*distance(after[0],after[1])/d,center(before[0],before[1]),center(after[0],after[1]));gestureMoved=true;}
+  else{x+=p.x-old.x;y+=p.y-old.y;setPosition();}
+ });
+ const end=e=>{
+  if(!pointers.has(e.pointerId))return;
+  const p=point(e),wasTap=e.type==='pointerup'&&pointers.size===1&&!gestureMoved&&down?.id===e.pointerId&&performance.now()-down.time<300&&distance(p,down.p)<8;
+  pointers.delete(e.pointerId);if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
+  if(wasTap){const now=performance.now();if(lastTap&&now-lastTap.time<330&&distance(lastTap.p,p)<30){toggleAt(p);lastTap=null;}else lastTap={p,time:now};}
+  else if(e.type!=='pointerup'||gestureMoved)lastTap=null;
+  if(!pointers.size)down=null;
+ };
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,end);
+ stage.addEventListener('wheel',e=>{if(!ready)return;e.preventDefault();if(e.ctrlKey||e.metaKey)zoomAt(scale*Math.exp(-e.deltaY*.003),point(e));else{x-=e.deltaX;y-=e.deltaY;setPosition();}},{passive:false});
+ dialog.addEventListener('keydown',e=>{
+  if(!ready||e.target instanceof HTMLButtonElement)return;
+  if(e.key==='+'||e.key==='='){e.preventDefault();zoomAt(scale*1.5,viewportCenter());}
+  else if(e.key==='-'){e.preventDefault();zoomAt(scale/1.5,viewportCenter());}
+  else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();x+=e.key==='ArrowLeft'?80:e.key==='ArrowRight'?-80:0;y+=e.key==='ArrowUp'?80:e.key==='ArrowDown'?-80:0;setPosition();}
+ });
+ const cleanup=()=>{
+  if(closed)return;closed=true;resize?.disconnect();URL.revokeObjectURL(imageUrl);dialog.remove();document.documentElement.classList.remove('report-zoom-open');
+  if(opener?.isConnected)opener.focus({preventScroll:true});
+ };
+ dialog.addEventListener('close',cleanup,{once:true});
+ // Keep the archive underneath at exactly the same scroll position.
+ document.body.append(dialog);document.documentElement.classList.add('report-zoom-open');
+ try{dialog.showModal();close.focus({preventScroll:true});}catch{cleanup();return;}
+ img.addEventListener('load',()=>{if(closed||!img.naturalWidth)return;ready=true;loading.hidden=true;layout(true);if(typeof ResizeObserver==='function'){resize=new ResizeObserver(()=>{if(!closed&&(viewW!==stage.clientWidth||viewH!==stage.clientHeight))layout();});resize.observe(stage);}},{once:true});
+ img.addEventListener('error',()=>{if(!closed)loading.textContent='無法開啟原圖，請關閉後重試。';},{once:true});
+ img.src=imageUrl;
+}
 function renderReports(v,container){
  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
  content.querySelectorAll('[data-history-viewer],[data-current-report]').forEach(n=>{if(n!==container)n.replaceChildren();});
@@ -550,7 +641,8 @@ function renderReports(v,container){
    const blob=v.reports?.[n];if(!(blob instanceof Blob)){container.append(cap('第 '+n+' 頁尚未產生'));continue;}
    const url=URL.createObjectURL(blob);urls.push(url);const details=el('details');details.append(el('summary','第 '+n+' 頁高清日誌・'+formatMB(blob.size)));
    const image=el('img','','archive-report');image.loading='lazy';image.src=url;image.alt='第 '+n+' 頁照護日誌';
-   const a=el('a','下載高清圖');a.href=url;a.download='[ㄌㄌ照護]_'+v.date+(v.areaName?'_'+v.areaName:'')+'_0'+n+'.jpg';details.append(image,a);container.append(details);
+   const zoom=el('button','','archive-report-zoom-trigger');zoom.type='button';zoom.setAttribute('aria-label','放大第 '+n+' 頁高清日誌');zoom.append(image,el('span','點擊放大','archive-report-zoom-hint'));zoom.onclick=()=>openReportZoom(blob,image.alt,zoom);
+   const a=el('a','下載高清圖');a.href=url;a.download='[ㄌㄌ照護]_'+v.date+(v.areaName?'_'+v.areaName:'')+'_0'+n+'.jpg';details.append(zoom,a);container.append(details);
  }
 }
 function periodCalendar(today){
